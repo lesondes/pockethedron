@@ -1,6 +1,6 @@
 # PocketHedron
 
-![PocketHedron: a phone-cube icon and a golden cube mascot under a starry night sky](docs/brand/pockethedron-social-preview.png)
+![PocketHedron: a phone-cube icon glowing under a starry night sky](docs/brand/pockethedron-social-preview.png)
 
 *Heavy is the fez.*
 
