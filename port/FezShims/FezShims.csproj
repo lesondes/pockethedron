@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><Optimize>true</Optimize><AllowUnsafeBlocks>true</AllowUnsafeBlocks><NoWarn>$(NoWarn);CS0436;CS0649;CS0169</NoWarn></PropertyGroup>
+  <ItemGroup><ProjectReference Include="$(CelesteAndroidDir)external/FNA/FNA.Core.csproj" SetConfiguration="Configuration=Release" /></ItemGroup>
+</Project>

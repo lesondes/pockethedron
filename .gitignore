@@ -1,0 +1,63 @@
+# ---- Game files: never commit (each player imports their own copy) ----
+Content/
+content/
+*.pak
+*.xnb
+*.xwb
+*.xsb
+*.xgs
+*.ogg
+FEZ.exe
+FEZ.exe.config
+*.dll
+*.exe
+SaveSlot*
+Changelog.txt
+gamecontrollerdb.txt
+installscript.vdf
+game/
+gamefiles/
+GameFiles/
+fez-game/
+import/
+patched*/
+
+# ---- Decompiled code: never commit ----
+decompiled/
+Decompiled/
+ilspy/
+*.decompiled.cs
+
+# ---- Builds that may contain game files ----
+*.apk
+*.aab
+*.idsig
+*.zip
+bin/
+obj/
+out/
+publish/
+
+# ---- Signing keys and secrets ----
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+keystore.properties
+local.properties
+.env
+
+# ---- Local work, captures (they show game art) and toolchains ----
+/work/
+/captures/
+/tools/*
+!/tools/check-no-game-files.sh
+.nuget/
+packages/
+.gradle/
+.vs/
+.vscode/
+.idea/
+*.user
+*.log

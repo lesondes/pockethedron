@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+  <uses-feature android:name="android.hardware.gamepad" android:required="false" />
+  <uses-permission android:name="android.permission.VIBRATE" />
+  <application android:label="Tarboosh" android:icon="@mipmap/appicon" android:hasCode="true" android:isGame="true" android:appCategory="game" android:allowBackup="false" />
+</manifest>

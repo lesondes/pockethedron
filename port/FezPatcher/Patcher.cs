@@ -1,0 +1,184 @@
+using System;
+using System.IO;
+using System.Linq;
+using Mono.Cecil;
+using Mono.Cecil.Cil;
+using Mono.Cecil.Rocks;
+
+/// Writes patched copies of the player's own Fez assemblies. Never touches the originals.
+public static class Patcher
+{
+    public static readonly string[] GameFiles = { "FEZ.exe", "FezEngine.dll", "Common.dll", "ContentSerialization.dll", "EasyStorage.dll", "XnaWordWrapCore.dll", "SimpleDefinitionLanguage.dll", "Steamworks.NET.dll" };
+
+    public static void Patch(string gameDir, string shimDll, string outDir, Action<string> log)
+    {
+        Directory.CreateDirectory(outDir);
+        using var shims = ModuleDefinition.ReadModule(shimDll);
+        using var resolver = new NoResolver();
+        foreach (string file in GameFiles)
+        {
+            using var m = ModuleDefinition.ReadModule(Path.Combine(gameDir, file), new ReaderParameters(ReadingMode.Deferred) { AssemblyResolver = resolver });
+            PatchModule(m, shims, log);
+            PlainConstants(m);
+            m.Attributes &= ~(ModuleAttributes.Required32Bit | ModuleAttributes.Preferred32Bit);
+            m.Attributes |= ModuleAttributes.ILOnly;
+            m.Architecture = TargetArchitecture.I386;
+            m.Write(Path.Combine(outDir, Path.ChangeExtension(file, ".dll")));
+            log("patched " + file);
+        }
+    }
+
+    /// Android has no framework files to look things up in, so patching must work without any.
+    sealed class NoResolver : IAssemblyResolver
+    {
+        public AssemblyDefinition Resolve(AssemblyNameReference n) => throw new AssemblyResolutionException(n);
+        public AssemblyDefinition Resolve(AssemblyNameReference n, ReaderParameters p) => throw new AssemblyResolutionException(n);
+        public void Dispose() { }
+    }
+
+    /// Cecil looks up an enum from another assembly just to write a constant of that type. The compiler has already
+    /// copied such constants to where they are used, so the leftover definition can be a plain number.
+    static void PlainConstants(ModuleDefinition m)
+    {
+        TypeReference Plain(object v) => v switch
+        {
+            int => m.TypeSystem.Int32, uint => m.TypeSystem.UInt32, byte => m.TypeSystem.Byte, sbyte => m.TypeSystem.SByte, short => m.TypeSystem.Int16,
+            ushort => m.TypeSystem.UInt16, long => m.TypeSystem.Int64, ulong => m.TypeSystem.UInt64, _ => null
+        };
+        bool Outside(TypeReference t) => t is not TypeDefinition && !t.IsPrimitive && t.MetadataType != MetadataType.String;
+        foreach (var t in m.GetTypes())
+        {
+            foreach (var f in t.Fields.Where(f => f.IsLiteral && f.HasConstant && Outside(f.FieldType))) if (Plain(f.Constant) is { } p) f.FieldType = p;
+            foreach (var q in t.Methods.SelectMany(x => x.Parameters).Where(q => q.HasConstant && q.Constant != null && Outside(q.ParameterType))) { q.HasDefault = false; q.Constant = null; q.HasConstant = false; }
+        }
+    }
+
+    static void PatchModule(ModuleDefinition m, ModuleDefinition shims, Action<string> log)
+    {
+        var shimRef = new AssemblyNameReference(shims.Assembly.Name.Name, shims.Assembly.Name.Version);
+        bool used = false;
+        void Use() { if (!used) { m.AssemblyReferences.Add(shimRef); used = true; } }
+
+        // 1. Whole types that moved into the shim assembly.
+        foreach (var t in m.GetTypeReferences())
+        {
+            if (t.DeclaringType != null) continue; // nested types follow their parent
+            bool move = t.FullName is "Vorbisfile" or "SDL2.SDL" or "System.Drawing.Bitmap" || t.Namespace == "System.Windows.Forms";
+            if (move) { Use(); t.Scope = shimRef; log($"  {m.Name}: {t.FullName} -> shim"); }
+        }
+
+        var glue = shims.GetType("FezShims.Glue");
+        MethodReference Glue(string name) { Use(); return m.ImportReference(glue.Methods.Single(x => x.Name == name)); }
+        var touch = shims.GetType("FezShims.Touch");
+        MethodReference Touch(string name, int args) { Use(); return m.ImportReference(touch.Methods.Single(x => x.Name == name && x.IsPublic && x.Parameters.Count == args)); }
+
+        // 2. Single calls.
+        foreach (var method in m.GetTypes().SelectMany(t => t.Methods).Where(x => x.HasBody).ToList())
+            foreach (var i in method.Body.Instructions)
+                if (i.Operand is MethodReference r)
+                {
+                    string to = (r.DeclaringType.FullName, r.Name) switch
+                    {
+                        ("System.Threading.Thread", "Abort") => "AbortThread",
+                        ("Microsoft.Xna.Framework.Graphics.DisplayMode", "op_Equality") => "DisplayModeEquals",
+                        ("Microsoft.Xna.Framework.Graphics.DisplayMode", "op_Inequality") => "DisplayModeNotEquals",
+                        ("Steamworks.SteamAPI", "Init") when m.Name == "FEZ.exe" => "SteamInit",
+                        ("FezEngine.Structure.OggStream", "memcpy") => "Memcpy",
+                        _ => null
+                    };
+                    // Input goes through the touch layer, which passes real controllers on.
+                    var input = (r.DeclaringType.FullName, r.Name) switch
+                    {
+                        ("Microsoft.Xna.Framework.Input.GamePad", "GetState") => Touch("GetState", r.Parameters.Count),
+                        ("Microsoft.Xna.Framework.Input.GamePad", "GetGUIDEXT") => Touch("GetGuid", 1),
+                        ("Microsoft.Xna.Framework.Input.Mouse", "GetState") => Touch("GetMouse", 0),
+                        _ => null
+                    };
+                    if (input != null) { i.Operand = input; log($"  {method.FullName}: {r.Name} -> Touch.{input.Name}"); }
+                    if (to == null) continue;
+                    i.OpCode = OpCodes.Call; i.Operand = Glue(to);
+                    log($"  {method.FullName}: {r.Name} -> {to}");
+                }
+
+        // 3. Method bodies.
+        var sm = m.GetType("FezEngine.Tools.SettingsManager");
+        if (sm != null)
+        {
+            var body = Clear(sm.Methods.Single(x => x.Name == "InitializeCapabilities"));
+            var getType = m.ImportReference(new MethodReference("GetTypeFromHandle", new TypeReference("System", "Type", m, m.TypeSystem.CoreLibrary), new TypeReference("System", "Type", m, m.TypeSystem.CoreLibrary))
+            { Parameters = { new ParameterDefinition(new TypeReference("System", "RuntimeTypeHandle", m, m.TypeSystem.CoreLibrary, true)) } });
+            body.Emit(OpCodes.Ldtoken, sm); body.Emit(OpCodes.Call, getType); body.Emit(OpCodes.Call, Glue("InitCapabilities")); body.Emit(OpCodes.Ret);
+        }
+
+        // Portrait fills the screen too, but needs its own zoom level.
+        if (sm != null)
+        {
+            var setup = sm.Methods.Single(x => x.Name == "SetupViewport"); setup.Body.SimplifyMacros(); var il = setup.Body.GetILProcessor();
+            il.InsertBefore(setup.Body.Instructions[0], il.Create(OpCodes.Call, Touch("BeginViewport", 1)));
+            il.InsertBefore(setup.Body.Instructions[0], il.Create(OpCodes.Ldarg, setup.Parameters[0]));
+            foreach (var i in setup.Body.Instructions.Where(x => x.OpCode == OpCodes.Stsfld && x.Operand is FieldReference { Name: "viewScale" }).ToList())
+            {
+                il.InsertAfter(i, il.Create(OpCodes.Stsfld, (FieldReference)i.Operand)); // reuse i so jumps to it stay valid
+                i.OpCode = OpCodes.Call; i.Operand = Touch("ViewScale", 1);
+            }
+            setup.Body.OptimizeMacros();
+
+            var apply = sm.Methods.Single(x => x.Name == "Apply"); il = apply.Body.GetILProcessor(); var first = apply.Body.Instructions[0];
+            il.InsertBefore(first, il.Create(OpCodes.Ldsfld, sm.Fields.Single(x => x.Name == "Settings"))); il.InsertBefore(first, il.Create(OpCodes.Call, Touch("BeforeApply", 1)));
+        }
+
+        // A screen size change before the pixel scale is known (rotating during the intro) made the camera divide by zero.
+        var scale = m.GetType("FezEngine.Services.DefaultCameraManager")?.Methods.Single(x => x.Name == "set_PixelsPerTrixel");
+        if (scale != null)
+        {
+            var il = scale.Body.GetILProcessor(); var start = scale.Body.Instructions[0];
+            foreach (var i in new[] { il.Create(OpCodes.Ldarg_1), il.Create(OpCodes.Ldc_R4, 0f), il.Create(OpCodes.Bne_Un, start), il.Create(OpCodes.Ret) }) il.InsertBefore(start, i);
+        }
+
+        var logo = m.GetType("FezGame.Components.FezLogo");
+        if (logo != null)
+        {
+            var body = logo.Methods.Single(x => x.HasBody && x.Body.Instructions.Any(i => i.Operand is MethodReference { Name: "CreateOrthographic" })
+                && x.Body.Instructions.Any(i => i.Operand is MethodReference { Name: "get_AspectRatio" })).Body;
+            foreach (var i in body.Instructions.Where(x => x.OpCode == OpCodes.Ldc_R4 && (float)x.Operand == 10f).ToList())
+                body.GetILProcessor().InsertAfter(i, Instruction.Create(OpCodes.Call, Touch("LogoSize", 1)));
+        }
+
+        // No mouse pointer while playing by touch: these two draw it at the position they just read.
+        foreach (var d in m.GetTypes().Where(t => t.FullName is "FezGame.Components.MenuBase" or "FezGame.Components.WorldMap").SelectMany(t => t.Methods).Where(x => x.Name == "Draw" && x.HasBody))
+            foreach (var i in d.Body.Instructions.Where(x => x.Operand is MethodReference { Name: "PositionInViewport" }).ToList())
+            { d.Body.GetILProcessor().InsertAfter(i, Instruction.Create(OpCodes.Call, Touch("CursorPoint", 1))); log($"  {d.FullName}: cursor"); }
+
+        var game = m.GetType("FezGame.Fez");
+        if (game != null)
+        {
+            var il = game.Methods.Single(x => x.Name == "Draw").Body.GetILProcessor();
+            var ret = il.Body.Instructions.Last(); // the only return; reuse it so jumps to it still run the hook
+            ret.OpCode = OpCodes.Ldarg_0;
+            il.Append(il.Create(OpCodes.Call, Touch("AfterDraw", 1))); il.Append(il.Create(OpCodes.Ret));
+        }
+
+        var logger = m.GetType("Common.Logger");
+        if (logger != null)
+        {
+            var log3 = logger.Methods.Single(x => x.Name == "Log" && x.Parameters.Count == 3);
+            var il = log3.Body.GetILProcessor(); var first = log3.Body.Instructions[0];
+            foreach (var op in new[] { OpCodes.Ldarg_0, OpCodes.Ldarg_1, OpCodes.Ldarg_2 }) il.InsertBefore(first, il.Create(op));
+            il.InsertBefore(first, il.Create(OpCodes.Call, Glue("Log")));
+        }
+
+        var dialog = m.GetType("FezGame.Tools.ErrorDialog");
+        if (dialog != null)
+        {
+            var ctor = dialog.Methods.Single(x => x.IsConstructor && !x.IsStatic);
+            foreach (var x in dialog.Methods.Where(x => x != ctor).ToList()) dialog.Methods.Remove(x);
+            dialog.Fields.Clear();
+            var il = Clear(ctor);
+            il.Emit(OpCodes.Ldarg_0);
+            il.Emit(OpCodes.Call, new MethodReference(".ctor", m.TypeSystem.Void, dialog.BaseType) { HasThis = true });
+            il.Emit(OpCodes.Ret);
+        }
+    }
+
+    static ILProcessor Clear(MethodDefinition d) { d.Body = new MethodBody(d); return d.Body.GetILProcessor(); }
+}
