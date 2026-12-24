@@ -1,5 +1,7 @@
 # PocketHedron
 
+![PocketHedron: a phone-cube icon and a golden cube mascot under a starry night sky](docs/brand/pockethedron-social-preview.png)
+
 *Heavy is the fez.*
 
 A native Android port of FEZ that runs your own PC copy of the game. A LESONDES project.
@@ -69,6 +71,8 @@ The build uses CelesteAndroid's FNA, SDL and native library setup. Build notes a
 - [HAT](https://github.com/FEZModding/HAT) by the FEZModding community, the mod loader planned for later (MIT)
 - FNADroid by 0x0ade, earlier work on FNA for Android
 - FEZ by Polytron Corporation
+
+The PocketHedron icon, mascot, wordmark and banner are original LESONDES art, in docs/brand. They contain no art from FEZ.
 
 See THIRD_PARTY_NOTICES.md.
 
