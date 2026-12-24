@@ -5,7 +5,7 @@
     <OutputType>Exe</OutputType>
     <RootNamespace>FezAndroid</RootNamespace>
     <ApplicationId>com.lesondes.fezspike</ApplicationId>
-    <ApplicationTitle>Tarboosh</ApplicationTitle>
+    <ApplicationTitle>PocketHedron</ApplicationTitle>
     <ApplicationVersion>8</ApplicationVersion>
     <ApplicationDisplayVersion>0.8</ApplicationDisplayVersion>
     <RuntimeIdentifiers>android-arm64</RuntimeIdentifiers>
