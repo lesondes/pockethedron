@@ -10,7 +10,7 @@ using Uri = Android.Net.Uri;
 
 namespace FezAndroid
 {
-    [Activity(Name = "com.lesondes.fezspike.LauncherActivity", Label = "PocketHedron", MainLauncher = true, Exported = true, Theme = "@android:style/Theme.DeviceDefault.NoActionBar",
+    [Activity(Name = "com.lesondes.pockethedron.LauncherActivity", Label = "PocketHedron", MainLauncher = true, Exported = true, Theme = "@android:style/Theme.DeviceDefault.NoActionBar",
         ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.ScreenLayout | ConfigChanges.Keyboard | ConfigChanges.KeyboardHidden | ConfigChanges.Navigation | ConfigChanges.SmallestScreenSize)]
     public class LauncherActivity : Activity
     {

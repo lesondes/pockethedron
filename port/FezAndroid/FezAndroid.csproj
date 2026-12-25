@@ -4,7 +4,7 @@
     <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
     <OutputType>Exe</OutputType>
     <RootNamespace>FezAndroid</RootNamespace>
-    <ApplicationId>com.lesondes.fezspike</ApplicationId>
+    <ApplicationId>com.lesondes.pockethedron</ApplicationId>
     <ApplicationTitle>PocketHedron</ApplicationTitle>
     <ApplicationVersion>8</ApplicationVersion>
     <ApplicationDisplayVersion>0.8</ApplicationDisplayVersion>
