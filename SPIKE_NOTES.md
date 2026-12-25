@@ -115,6 +115,8 @@ App id com.lesondes.pockethedron, so Android installs it beside the old test app
 - Continue could leave the game stuck in its intro state: no touch controls, no pause menu. A race in FEZ between the first drawn frame and the end of loading; 4 of 7 runs here. Fixed in Intro.UpdateLogo.
 - A music fade while a stream was opening could end the game (OggStream.SyncAllFilter, no sound object yet). Seen once in 6 runs. Fades now skip streams that are not ready.
 
+- Crash when the app closes from the background (seen once on the S26 Ultra, in vkDestroySurfaceKHR). Bug in SDL 3.4.16, also in its main branch on 2026-12-25: with the window gone, SDL destroys the Vulkan surface, fails to make a new one and keeps the old handle, so closing destroys it twice. Patched by `.github/patches/sdl-android-surface.patch`, which the native build script applies. On Windows, apply it with `git -C work/CelesteAndroid/external/SDL apply --ignore-whitespace <patch>` before the CelesteAndroid script. Not checked on a phone yet.
+
 **Checked on PC, at the phone's own 3120x1440 and 1440x3120:** Continue 8 of 8 after the fixes, save and reload after a full restart, rotating, map, pause, switching portrait mode in game, tilt with a still camera.
 All 161 levels load and rotate. One sweep part crashed on its way into TRIAL\NATURE_HUB (culling during a load, with six copies of the game running) and passed when run again; the sweep forces loads from its own thread, so this looks like the test, but it is not proven.
 **Not checked on the phone:** all of the above. The tilt direction and strength can only be judged there.

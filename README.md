@@ -23,7 +23,7 @@ It holds no game files, no game code and no decompiled game code. You need to ow
 
 Early test builds. On a Galaxy S26 Ultra the game imports from a zip, patches on the phone, starts, plays in portrait and landscape, and keeps saves, at about 120 fps. All 161 levels load and rotate through their four views on the PC test host.
 
-Version 1.0.0 has been played on that phone, including boxed portrait and tilt 3D. Known issue: the game crashed once when leaving the app shortly after coming back to it, which can lose progress since the last autosave.
+Version 1.0.0 has been played on that phone, including boxed portrait and tilt 3D. A crash seen once when leaving the app is fixed in the build, but the fix has not been checked on a phone yet.
 
 Not confirmed yet on the phone: folder import, the save copy buttons, controller and touch switching, full play-throughs, OpenGL ES and long sessions. Steam leaderboards and achievements are off, since the game runs without Steam.
 

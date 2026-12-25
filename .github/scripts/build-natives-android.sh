@@ -14,6 +14,12 @@ build="$root/build/android-arm64"
 out="$root/natives/android-arm64"
 mkdir -p "$build" "$out"
 
+# Fixes SDL needs that no release has yet. Skipped when already applied.
+sdl_patch="$(cd "$(dirname "$0")/../patches" && pwd)/sdl-android-surface.patch"
+if ! git -C "$root/external/SDL" apply --reverse --check "$sdl_patch" 2>/dev/null; then
+  git -C "$root/external/SDL" apply "$sdl_patch"
+fi
+
 common=(-G Ninja
   "-DCMAKE_TOOLCHAIN_FILE=$toolchain"
   -DANDROID_ABI=arm64-v8a

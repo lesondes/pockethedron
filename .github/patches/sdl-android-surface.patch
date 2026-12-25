@@ -1,0 +1,18 @@
+Fix a crash when an Android app closes from the background (SDL 3.4.16).
+
+When Android takes the window away, SDL destroys the Vulkan surface and fails to
+create a new one, but keeps the old handle. Destroying the device, or drawing
+again, then destroys the same surface twice and crashes in vkDestroySurfaceKHR.
+
+--- a/src/gpu/vulkan/SDL_gpu_vulkan.c
++++ b/src/gpu/vulkan/SDL_gpu_vulkan.c
+@@ -10179,6 +10179,9 @@
+                 renderer->instance,
+                 windowData->surface,
+                 NULL);
++        // Creation fails while the app is in the background. Don't keep the
++        // destroyed handle, or it gets destroyed again on the next call.
++        windowData->surface = VK_NULL_HANDLE;
+         if (!videoDevice->Vulkan_CreateSurface(
+                 videoDevice,
+                 windowData->window,
