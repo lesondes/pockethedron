@@ -24,6 +24,7 @@ static class TouchTest
                     Thread.Sleep(2000); break;
                 case "set": { string c = System.IO.Path.GetTempFileName(); System.IO.File.WriteAllText(c, p[1].Replace(',', '\n')); T.LoadConfig(c); System.IO.File.Delete(c); }; break;
                 case "turn": T.TestSize = new Microsoft.Xna.Framework.Point((int)F(1), (int)F(2)); break;
+                case "tilt": FezShims.Tilt.SetEye(F(1), F(2)); Thread.Sleep(400); break;
                 case "canrotate": Sweep.CanRotate(); break;
                 case "level": Sweep.Jump(p[1]); break;
                 case "wait": Thread.Sleep((int)F(1)); break;

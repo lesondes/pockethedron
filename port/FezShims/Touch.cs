@@ -23,7 +23,8 @@ namespace FezShims
         public static Action<bool> HoldOrientation;
 
         // Player settings, see LoadConfig.
-        static float opacity = 0.4f; static int sizeLandscape = 1, sizePortrait = 1; static bool invertSwipe, tapToGo = true;
+        static float opacity = 0.4f; static int sizeLandscape = 1, sizePortrait = 1; static bool invertSwipe, tapToGo = true, fullPortrait;
+        static volatile bool relayout; // a setting changed the shape of the picture
 
         /// Reads "name=value" lines. Safe to call again while the game runs.
         public static void LoadConfig(string path)
@@ -40,6 +41,8 @@ namespace FezShims
                     case "stick": useStick = v != 0; break;
                     case "invert": invertSwipe = v != 0; break;
                     case "tapgo": tapToGo = v != 0; break;
+                    case "tall": if (fullPortrait != (v != 0)) { fullPortrait = v != 0; relayout = true; } break;
+                    case "tilt": Tilt.Level = Math.Clamp(v, 0, 3); break;
                 }
             }
         }
@@ -64,11 +67,16 @@ namespace FezShims
         static bool padActive = true, watching;
         static Mode mode = Mode.Title; static bool hidden, canLook;
 
-        // Layout. The game always fills the screen; in portrait the controls float over the lower part.
-        static float w = 1280, h = 720; static bool portrait;
-        static float U => Math.Min(w, h) / 100f * (portrait ? new[] { 0.8f, 0.95f, 1.08f }[sizePortrait] : new[] { 0.8f, 1f, 1.2f }[sizeLandscape]);
-        static float Deck => h - 0.86f * w; // top of the portrait control area
-        static Vector2 PadCentre => portrait ? new(w * 0.015f + 22f * U, Deck + (h - Deck) * 0.52f) : new(28 * U, h - 28 * U);
+        // Layout. Landscape fills the screen. Portrait is either boxed (a 16:9 picture with the controls under it)
+        // or full (the picture fills the screen and the controls float over the lower part).
+        static float w = 1280, h = 720; static bool portrait; static int bars; // bars: height of both black bars together
+        static bool Tall => portrait && bars == 0;
+        /// Pixels the camera hole takes from each edge: left, top, right, bottom. Set by the host.
+        public static Vector4 SafeArea;
+        static float Side => portrait ? 0 : Math.Max(SafeArea.X, SafeArea.Z); // same on both sides, so turning the phone round changes nothing
+        static float U => Math.Min(w, h) / 100f * (bars > 0 ? Math.Min(1, (h - Deck) / (0.78f * w)) : 1) * (portrait ? new[] { 0.8f, 0.95f, 1.08f }[sizePortrait] : new[] { 0.8f, 1f, 1.2f }[sizeLandscape]);
+        static float Deck => bars > 0 ? h - bars / 2 : h - 0.86f * w; // top of the portrait control area
+        static Vector2 PadCentre => portrait ? new(w * 0.015f + 22f * U, Deck + (h - Deck) * 0.52f) : new(Side + 28 * U, h - 28 * U);
         /// The D-pad is what Fez shows in its hints, so landscape uses it too unless the player picks the stick.
         static bool useStick; static bool Pad => portrait || !useStick;
         static float TriggerY => Math.Min(h * 0.36f, h - 58 * U);
@@ -76,14 +84,23 @@ namespace FezShims
         static void Measure(int bw, int bh)
         {
             w = bw; h = bh; portrait = Enabled && bh > bw * 1.2f;
+            bars = portrait && !fullPortrait ? (bh - bw * 9 / 16) & ~1 : 0;
         }
 
-        // Called from the patched SettingsManager.
-        public static void BeginViewport(GraphicsDevice gd) => Measure(gd.PresentationParameters.BackBufferWidth, gd.PresentationParameters.BackBufferHeight);
-        /// 720 game pixels across in portrait gives the same pixel size as landscape on a 1440 wide phone.
-        public static float ViewScale(float own) => portrait ? Math.Max(1, w / 720f) : own;
+        /// Called from the patched SettingsManager, which centres the picture between bars of this total height.
+        public static int BeginViewport(GraphicsDevice gd)
+        {
+            Measure(gd.PresentationParameters.BackBufferWidth, gd.PresentationParameters.BackBufferHeight);
+            return bars;
+        }
+        static float viewScale = 1;
+        /// 720 game pixels across in full portrait gives the same pixel size as landscape on a 1440 wide phone.
+        public static float ViewScale(float own) => viewScale = Tall ? Math.Max(1, w / 720f) : own;
+        /// The cube and key counters: same margin as on a 720p screen, and clear of the camera hole.
+        public static float HudX(float own) => Enabled ? own * viewScale + (portrait ? 0 : SafeArea.X) : own;
+        public static float HudY(float own) => Enabled ? own * viewScale + (Tall ? SafeArea.Y : 0) : own;
         /// Width that fits the FEZ title logo on a tall screen.
-        public static float LogoSize(float own) => portrait ? own * 1.5f * h / w : own;
+        public static float LogoSize(float own) => Tall ? own * 1.5f * h / w : own;
         public static Point CursorPoint(Point p) => Enabled && !padActive ? new Point(-9999, -9999) : p;
         public static void BeforeApply(object settings)
         {
@@ -101,9 +118,9 @@ namespace FezShims
             bool play() => mode is Mode.Game or Mode.Map or Mode.Look;
             bool notMap() => mode is Mode.Game or Mode.Look; // the map has no use for X and Y
             // Face buttons sit in the usual Xbox diamond, so they match the prompts Fez shows.
-            Vector2 face(float dx, float dy) => portrait ? new(w - PadCentre.X + dx * U, PadCentre.Y + dy * U) : new(w - 29 * U + dx * U, h - 28 * U + dy * U);
+            Vector2 face(float dx, float dy) => portrait ? new(w - PadCentre.X + dx * U, PadCentre.Y + dy * U) : new(w - Side - 29 * U + dx * U, h - 28 * U + dy * U);
             // Small buttons: a corner row in landscape, the middle of the deck in portrait.
-            Vector2 small(float landX, float portX, bool bottom) => portrait ? new(w / 2 + portX * U, bottom ? h - 10 * U : Deck + 9 * U) : new(landX < 0 ? w + landX * U : landX * U, 11 * U);
+            Vector2 small(float landX, float portX, bool bottom) => portrait ? new(w / 2 + portX * U, bottom ? h - 10 * U : Deck + 9 * U) : new(landX < 0 ? w - Side + landX * U : Side + landX * U, 11 * U);
             return new[]
             {
                 new Btn { Code = Buttons.A, Icon = I("..#../.#.#./#...#/#####/#...#"), Tint = new Color(150, 230, 90), R = 7.8f, Visible = play, At = () => face(0, 14) },
@@ -113,11 +130,11 @@ namespace FezShims
                 new Btn { Code = Buttons.Start, Icon = I(".#.#./.#.#./.#.#./.#.#./.#.#."), R = 5.5f, Visible = play, At = () => small(-11, 8, true) },
                 new Btn { Code = Buttons.Back, Icon = I("#####/#...#/#.#.#/#...#/#####"), R = 5.5f, Visible = play, At = () => small(-25, -8, true) },
                 new Btn { Code = Buttons.LeftStick, Icon = I("...../.###./#.#.#/.###./....."), R = 5.5f, Visible = () => canLook, At = () => small(-39, 0, false) },
-                new Btn { Code = Buttons.LeftTrigger, Icon = I("..#../.##../#####/.##../..#.."), R = 6.5f, Visible = play, At = () => portrait ? new(PadCentre.X, Deck + 9 * U) : new(11 * U, TriggerY) },
-                new Btn { Code = Buttons.RightTrigger, Icon = I("..#../..##./#####/..##./..#.."), R = 6.5f, Visible = play, At = () => portrait ? new(w - PadCentre.X, Deck + 9 * U) : new(w - 11 * U, TriggerY) },
+                new Btn { Code = Buttons.LeftTrigger, Icon = I("..#../.##../#####/.##../..#.."), R = 6.5f, Visible = play, At = () => portrait ? new(PadCentre.X, Deck + 9 * U) : new(Side + 11 * U, TriggerY) },
+                new Btn { Code = Buttons.RightTrigger, Icon = I("..#../..##./#####/..##./..#.."), R = 6.5f, Visible = play, At = () => portrait ? new(w - PadCentre.X, Deck + 9 * U) : new(w - Side - 11 * U, TriggerY) },
                 new Btn { Code = Buttons.LeftShoulder, Icon = I("...../...../#####/...../....."), R = 5.5f, Visible = () => mode == Mode.Map, At = () => small(11, -7, false) },
                 new Btn { Code = Buttons.RightShoulder, Icon = I("..#../..#../#####/..#../..#.."), R = 5.5f, Visible = () => mode == Mode.Map, At = () => small(25, 7, false) },
-                new Btn { Press = () => OpenSettings?.Invoke(), Icon = I("#.#.#/.###./##.##/.###./#.#.#"), R = 5.5f, Visible = () => mode == Mode.Menu && OpenSettings != null, At = () => new(w - 11 * U, portrait ? 20 * U : 11 * U) },
+                new Btn { Press = () => OpenSettings?.Invoke(), Icon = I("#.#.#/.###./##.##/.###./#.#.#"), R = 5.5f, Visible = () => mode == Mode.Menu && OpenSettings != null, At = () => new(w - Side - 11 * U, portrait ? 20 * U : 11 * U) },
             };
         }
 
@@ -317,11 +334,17 @@ namespace FezShims
         static Func<Vector3> playerPos; static Func<bool> grounded, canControl, bubble; static Func<Matrix> camView, camProj;
         static PropertyInfo action; static object player;
 
-        static Viewport View => new(0, 0, (int)w, (int)h);
+        static Viewport View => new(0, bars / 2, (int)w, (int)h - bars);
+        /// Which way the screen's right and up point in the level.
+        internal static bool CameraAxes(out Vector3 right, out Vector3 up)
+        {
+            right = up = Vector3.Zero; if (camView == null) return false;
+            Matrix v = camView(); right = new(v.M11, v.M21, v.M31); up = new(v.M12, v.M22, v.M32); return true;
+        }
 
         static void SetGoal(Vector2 p)
         {
-            if (playerPos == null || !canControl()) return;
+            if (playerPos == null || !canControl() || p.Y < bars / 2 || p.Y > h - bars / 2) return; // the bars are not part of the level
             float depth = View.Project(playerPos(), camProj(), camView(), Matrix.Identity).Z;
             goal = View.Unproject(new Vector3(p, depth), camProj(), camView(), Matrix.Identity);
             goalAge = stuck = jumps = arrived = 0; best = float.MaxValue;
@@ -482,11 +505,12 @@ namespace FezShims
         static void Overlay(Game g)
         {
             var gd = g.GraphicsDevice; var pp = gd.PresentationParameters;
-            if ((FollowScreen || TestSize != null) && frames % 5 == 0 && !Flag("Loading"))
+            if ((FollowScreen || TestSize != null || relayout) && frames % 5 == 0 && !Flag("Loading"))
             {
-                var m = TestSize ?? new Point(GraphicsAdapter.DefaultAdapter.CurrentDisplayMode.Width, GraphicsAdapter.DefaultAdapter.CurrentDisplayMode.Height);
-                if (m.X != pp.BackBufferWidth || m.Y != pp.BackBufferHeight)
+                var m = TestSize ?? (!FollowScreen ? new Point(pp.BackBufferWidth, pp.BackBufferHeight) : new Point(GraphicsAdapter.DefaultAdapter.CurrentDisplayMode.Width, GraphicsAdapter.DefaultAdapter.CurrentDisplayMode.Height));
+                if (relayout || m.X != pp.BackBufferWidth || m.Y != pp.BackBufferHeight)
                 {
+                    relayout = false;
                     Glue.LogSink($"[Touch] screen is now {m.X}x{m.Y}");
                     pp.BackBufferWidth = m.X; pp.BackBufferHeight = m.Y;
                     pp.DisplayOrientation = m.Y > m.X ? DisplayOrientation.Portrait : DisplayOrientation.LandscapeLeft;
@@ -495,13 +519,20 @@ namespace FezShims
                 }
             }
             Measure(pp.BackBufferWidth, pp.BackBufferHeight); HoldScreen();
-            if (!Enabled || padActive || hidden) return;
+            bool controls = Enabled && !padActive && !hidden;
+            if (!controls && bars == 0) return;
             if (sb == null) { sb = new SpriteBatch(gd); dot = new Texture2D(gd, 1, 1); dot.SetData(new[] { Color.White }); }
 
             var vp = gd.Viewport; var bs = gd.BlendState; var ds = gd.DepthStencilState; var rs = gd.RasterizerState; var ss = gd.SamplerStates[0]; var sc = gd.ScissorRectangle;
             gd.Viewport = new Viewport(0, 0, (int)w, (int)h);
             sb.Begin(SpriteSortMode.Deferred, BlendState.NonPremultiplied, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone);
             P = Math.Max(2, (int)Math.Round(Math.Min(w, h) / 180)); // one "art pixel", about the size of Fez's own
+            if (bars > 0) // some screens clear to white or purple, which would show here
+            {
+                sb.Draw(dot, new Rectangle(0, 0, (int)w, bars / 2), Color.Black);
+                sb.Draw(dot, new Rectangle(0, (int)h - bars / 2, (int)w, bars / 2), Color.Black);
+            }
+            if (controls)
             {
                 if (goal is { } at)
                 {
@@ -585,7 +616,7 @@ namespace FezShims
         static void DrawStick()
         {
             var f = fingers.Values.FirstOrDefault(x => x.Zone == Zone.Stick);
-            Vector2 c = f != null ? stickOrigin : new Vector2(28 * U, h - 28 * U), tilt = f != null ? new Vector2(stick.X, -stick.Y) * 8 * U : Vector2.Zero;
+            Vector2 c = f != null ? stickOrigin : new Vector2(Side + 28 * U, h - 28 * U), tilt = f != null ? new Vector2(stick.X, -stick.Y) * 8 * U : Vector2.Zero;
             Sprite(Shape.Round, Size(30), c, Cream, Night, f != null ? 0.9f : 0.6f);
             Sprite(Shape.Box, Size(13), c + tilt, f != null ? Color.White : Cream, f != null ? new Color(255, 215, 80) : Night, 1f);
         }

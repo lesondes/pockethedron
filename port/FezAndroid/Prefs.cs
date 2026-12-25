@@ -15,7 +15,7 @@ namespace FezAndroid
     static class Prefs
     {
         public static string PathOf(Context c) => System.IO.Path.Combine(c.FilesDir.AbsolutePath, "touch.cfg");
-        static readonly Dictionary<string, int> defaults = new() { ["opacity"] = 40, ["landscape"] = 1, ["portrait"] = 1, ["stick"] = 0, ["orient"] = 0, ["tapgo"] = 1, ["invert"] = 0 };
+        static readonly Dictionary<string, int> defaults = new() { ["opacity"] = 40, ["landscape"] = 1, ["portrait"] = 1, ["stick"] = 0, ["orient"] = 0, ["tapgo"] = 1, ["invert"] = 0, ["tall"] = 0, ["tilt"] = 2 };
 
         static Dictionary<string, int> Load(Context c)
         {
@@ -86,6 +86,8 @@ namespace FezAndroid
             Row("LANDSCAPE SIZE", "landscape", ("SMALL", 0), ("MEDIUM", 1), ("LARGE", 2));
             Row("PORTRAIT SIZE", "portrait", ("SMALL", 0), ("MEDIUM", 1), ("LARGE", 2));
             Row("SCREEN", "orient", ("AUTO", 0), ("LANDSCAPE", 1), ("PORTRAIT", 2));
+            Row("PORTRAIT PICTURE", "tall", ("16:9 BOX", 0), ("FULL SCREEN", 1));
+            if (TiltSensor.Exists(c)) Row("TILT 3D", "tilt", ("OFF", 0), ("LOW", 1), ("MEDIUM", 2), ("HIGH", 3));
             Row("TAP TO GO", "tapgo", ("ON", 1), ("OFF", 0));
             Row("SWIPE TO ROTATE", "invert", ("NORMAL", 0), ("REVERSED", 1));
             return root;

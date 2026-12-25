@@ -110,12 +110,39 @@ public static class Patcher
             body.Emit(OpCodes.Ldtoken, sm); body.Emit(OpCodes.Call, getType); body.Emit(OpCodes.Call, Glue("InitCapabilities")); body.Emit(OpCodes.Ret);
         }
 
-        // Portrait fills the screen too, but needs its own zoom level.
+        // Music fades against streams that are still opening or closing, see Glue.SyncStreams.
+        var ogg = m.GetType("FezEngine.Structure.OggStream");
+        if (ogg != null)
+        {
+            var typeOf = m.ImportReference(new MethodReference("GetTypeFromHandle", new TypeReference("System", "Type", m, m.TypeSystem.CoreLibrary), new TypeReference("System", "Type", m, m.TypeSystem.CoreLibrary))
+            { Parameters = { new ParameterDefinition(new TypeReference("System", "RuntimeTypeHandle", m, m.TypeSystem.CoreLibrary, true)) } });
+            foreach (string name in new[] { "SyncAllVolume", "SyncAllFilter" })
+            {
+                var own = ogg.Methods.Single(x => x.Name == name);
+                var core = new MethodDefinition(name + "Core", MethodAttributes.Private | MethodAttributes.Static | MethodAttributes.HideBySig, own.ReturnType) { Body = own.Body };
+                foreach (var q in own.Parameters) core.Parameters.Add(new ParameterDefinition(q.Name, q.Attributes, q.ParameterType));
+                // The moved body still names the old method's parameters.
+                foreach (var i in core.Body.Instructions) if (i.Operand is ParameterDefinition q) i.Operand = core.Parameters[q.Index];
+                foreach (var i in core.Body.Instructions.Where(x => x.Operand is MethodReference { Name: "Invoke" })) { i.OpCode = OpCodes.Call; i.Operand = Glue("InvokeIfReady"); }
+                ogg.Methods.Add(core);
+                own.Body = new MethodBody(own); var il = own.Body.GetILProcessor(); bool filter = own.Parameters.Count == 2;
+                il.Emit(OpCodes.Ldtoken, ogg); il.Emit(OpCodes.Call, typeOf);
+                il.Emit(filter ? OpCodes.Ldarg_0 : OpCodes.Ldnull); il.Emit(filter ? OpCodes.Ldarg_1 : OpCodes.Ldnull);
+                il.Emit(OpCodes.Call, Glue("SyncStreams")); il.Emit(OpCodes.Ret);
+            }
+            var volume = ogg.Methods.Single(x => x.Name == "set_Volume").Body; var v = volume.GetILProcessor(); var start = volume.Instructions[0];
+            foreach (var i in new[] { v.Create(OpCodes.Ldarg_0), v.Create(OpCodes.Ldfld, ogg.Fields.Single(x => x.Name == "soundEffect")), v.Create(OpCodes.Brtrue, start),
+                v.Create(OpCodes.Ldarg_0), v.Create(OpCodes.Ldarg_1), v.Create(OpCodes.Stfld, ogg.Fields.Single(x => x.Name == "volume")), v.Create(OpCodes.Ret) }) v.InsertBefore(start, i);
+        }
+
+        // Portrait: black bars when boxed, its own zoom level when it fills the screen.
         if (sm != null)
         {
             var setup = sm.Methods.Single(x => x.Name == "SetupViewport"); setup.Body.SimplifyMacros(); var il = setup.Body.GetILProcessor();
-            il.InsertBefore(setup.Body.Instructions[0], il.Create(OpCodes.Call, Touch("BeginViewport", 1)));
-            il.InsertBefore(setup.Body.Instructions[0], il.Create(OpCodes.Ldarg, setup.Parameters[0]));
+            // Fez skips the rest while drawing to a texture; the bar height is the same either way.
+            var top = setup.Body.Instructions[0];
+            il.InsertBefore(top, il.Create(OpCodes.Ldarg, setup.Parameters[0])); il.InsertBefore(top, il.Create(OpCodes.Call, Touch("BeginViewport", 1)));
+            il.InsertBefore(top, il.Create(OpCodes.Stsfld, sm.Fields.Single(x => x.Name == "letterboxH")));
             foreach (var i in setup.Body.Instructions.Where(x => x.OpCode == OpCodes.Stsfld && x.Operand is FieldReference { Name: "viewScale" }).ToList())
             {
                 il.InsertAfter(i, il.Create(OpCodes.Stsfld, (FieldReference)i.Operand)); // reuse i so jumps to it stay valid
@@ -135,6 +162,17 @@ public static class Patcher
             foreach (var i in new[] { il.Create(OpCodes.Ldarg_1), il.Create(OpCodes.Ldc_R4, 0f), il.Create(OpCodes.Bne_Un, start), il.Create(OpCodes.Ret) }) il.InsertBefore(start, i);
         }
 
+        // Continuing a save: the intro waits to see its camera pan before the pan starts. When the first frame beat the end of
+        // the level load it never saw that and stayed up for good (no pause menu, no touch controls). Stop asking.
+        var intro = m.GetType("FezGame.Components.Intro")?.Methods.Single(x => x.Name == "UpdateLogo").Body;
+        if (intro != null)
+        {
+            var asks = intro.Instructions.Where(x => x.Operand is MemberReference { Name: "DoPanDown" or "get_DoPanDown" }).ToList();
+            if (asks.Count != 1) throw new InvalidOperationException("Intro.UpdateLogo is not the expected version.");
+            intro.GetILProcessor().InsertAfter(asks[0], Instruction.Create(OpCodes.Ldc_I4_0)); // the panel object is on the stack: drop it, answer "no"
+            asks[0].OpCode = OpCodes.Pop; asks[0].Operand = null;
+        }
+
         var logo = m.GetType("FezGame.Components.FezLogo");
         if (logo != null)
         {
@@ -143,6 +181,22 @@ public static class Patcher
             foreach (var i in body.Instructions.Where(x => x.OpCode == OpCodes.Ldc_R4 && (float)x.Operand == 10f).ToList())
                 body.GetILProcessor().InsertAfter(i, Instruction.Create(OpCodes.Call, Touch("LogoSize", 1)));
         }
+
+        // Tilt 3D: shift the sky once the game has placed it.
+        var sky = m.GetType("FezEngine.Components.SkyHost");
+        if (sky != null)
+        {
+            var body = sky.Methods.Single(x => x.Name == "ForceDraw").Body; var il = body.GetILProcessor();
+            var place = body.Instructions.Single(x => x.Operand is MethodReference { Name: "ResizeLayers" });
+            il.InsertAfter(place, il.Create(OpCodes.Call, m.ImportReference(shims.GetType("FezShims.Tilt").Methods.Single(x => x.Name == "AfterLayers"))));
+            il.InsertAfter(place, il.Create(OpCodes.Ldarg_0)); Use();
+        }
+
+        // Cube and key counters.
+        var hud = m.GetType("FezGame.Components.HeadsUpDisplay")?.Methods.Single(x => x.Name == "DrawHud").Body;
+        if (hud != null)
+            foreach (var (own, to) in new[] { (50f, "HudX"), (58f, "HudY") })
+                hud.GetILProcessor().InsertAfter(hud.Instructions.First(x => x.OpCode == OpCodes.Ldc_R4 && (float)x.Operand == own), Instruction.Create(OpCodes.Call, Touch(to, 1)));
 
         // No mouse pointer while playing by touch: these two draw it at the position they just read.
         foreach (var d in m.GetTypes().Where(t => t.FullName is "FezGame.Components.MenuBase" or "FezGame.Components.WorldMap").SelectMany(t => t.Methods).Where(x => x.Name == "Draw" && x.HasBody))

@@ -64,6 +64,24 @@ namespace FezShims
             dm.DeviceReset += (_, _) => setup(dm.GraphicsDevice);
         }
 
+        // Music streams are listed before their sound exists, and opened on the loading thread while the main thread fades
+        // volume and filter over that same list. These two make a fade skip what is not ready instead of ending the game.
+        static Action syncVolume; static Action<MethodInfo, object[]> syncFilter;
+        public static void SyncStreams(Type stream, MethodInfo filter, object[] gain)
+        {
+            const BindingFlags F = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+            syncVolume ??= stream.GetMethod("SyncAllVolumeCore", F).CreateDelegate<Action>();
+            syncFilter ??= stream.GetMethod("SyncAllFilterCore", F).CreateDelegate<Action<MethodInfo, object[]>>();
+            for (int i = 0; i < 4; i++)
+                try { if (filter == null) syncVolume(); else syncFilter(filter, gain); return; }
+                catch (InvalidOperationException) { } // the list changed under us: go again (a fade also repeats every frame)
+        }
+        public static object InvokeIfReady(MethodBase m, object target, object[] args)
+        {
+            if (target == null) return null;
+            try { return m.Invoke(target, args); } catch (TargetInvocationException) { return null; } // closed meanwhile
+        }
+
         public static unsafe IntPtr Memcpy(byte* dst, byte* src, IntPtr n)
         {
             Buffer.MemoryCopy(src, dst, (long)n, (long)n);

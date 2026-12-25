@@ -44,6 +44,7 @@ static class Host
             new System.Threading.Thread(() => TouchTest.Run(script)) { IsBackground = true }.Start();
         }
         fez.GetType("FezGame.Program", true).GetMethod("Main", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, new object[] { a.Skip(3).ToArray() });
+        if (tt > 0) Environment.Exit(6);
         if (sw > 0) Environment.Exit(3); // game loop ended before the sweep did
         return 0;
     }
