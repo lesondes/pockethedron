@@ -7,14 +7,14 @@
   "original_platform": "pc",
   "type": "source-port",
   "license": "MIT",
-  "description": "A native Android port of FEZ that runs your own PC copy of the game (Steam or GOG, version 1.12). It imports and patches the game on the phone, with touch controls, portrait and landscape play, and controller support.",
+  "description": "A native Android player for the Steam version of FEZ. It runs your own copy of the game on your phone, with touch controls, portrait and landscape modes, and controller support.",
   "genres": ["platform", "puzzle"],
   "asset_pattern": "android-arm64\\.apk$",
   "steam": { "appid": 224760 },
   "assets": [
     {
       "id": "fez-pc",
-      "label": "Your FEZ 1.12 PC folder (Steam or GOG), or a zip of it",
+      "label": "Your FEZ v1.12 folder from Steam, as a zip",
       "accepted": [
         { "sha1": "74f4d81a9465a6ab00aec186b3ca0d6bcdc5bd39", "label": "FEZ.exe, Steam 1.12" }
       ],
@@ -22,9 +22,9 @@
       "pc_files": {
         "build": "windows",
         "required": ["FEZ.exe", "FezEngine.dll", "Content"],
-        "as": "folder"
+        "as": "zip"
       },
-      "instructions_md": "Copy your FEZ folder from Steam or GOG to your phone, as a folder or a zip, then choose it in PocketHedron."
+      "instructions_md": "Zip the FEZ folder from your Steam install and copy it to your phone. Open PocketHedron, tap CHOOSE FEZ ZIP, pick your file, then press PLAY."
     }
   ]
 }
