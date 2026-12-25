@@ -97,3 +97,28 @@ Label "Tarboosh" (a guess, package id still com.lesondes.fezspike so the save ca
 **Checked on the phone:** zip import, patching, start, portrait title, about 120 fps in D's own session, save kept.
 **Not checked on the phone:** the final update itself (D-pad in landscape), menus after rotating, folder import, save copy buttons, the in-game settings button, controller and touch switching.
 **Known:** in portrait the map's button help is cut off at the right, and the map legend sits under the D-pad. Tap to go does not plan routes.
+
+
+## v1.0.0 test build (2026-12-25)
+
+App id com.lesondes.pockethedron, so Android installs it beside the old test app. FEZ has to be imported once more; saves can move over with the copy buttons.
+
+**New**
+- Portrait: a 16:9 picture between black bars with the controls under it (default), or the full screen as in v0.8. Uses FEZ's own letterbox fields.
+- Landscape: controls and the cube and key counters keep clear of the camera hole.
+- Tilt 3D (`port/FezShims/Tilt.cs`): the gyroscope moves an imagined eye; stars, sky layers and clouds slide by depth, the level stays put. Whatever way the phone is held slowly becomes the middle. No sky, no effect, so most indoor rooms look the same.
+
+- Touch controls: opacity 5 to 100% (icons now fade too), size 50 to 120% for each layout. 120% is as large as they go before they touch. Swipe and tap distances no longer change with the size.
+
+**Found and fixed**
+- Startup logos were stretched if the phone turned after the game started: FEZ shapes them once. `Logos.cs` shapes them for each frame. The Trixel cube was also cropped in full-screen portrait.
+- Continue could leave the game stuck in its intro state: no touch controls, no pause menu. A race in FEZ between the first drawn frame and the end of loading; 4 of 7 runs here. Fixed in Intro.UpdateLogo.
+- A music fade while a stream was opening could end the game (OggStream.SyncAllFilter, no sound object yet). Seen once in 6 runs. Fades now skip streams that are not ready.
+
+- Crash when the app closes from the background (seen once on the S26 Ultra, in vkDestroySurfaceKHR). Bug in SDL 3.4.16, also in its main branch on 2026-12-25: with the window gone, SDL destroys the Vulkan surface, fails to make a new one and keeps the old handle, so closing destroys it twice. Patched by `.github/patches/sdl-android-surface.patch`, which the native build script applies. On Windows, apply it with `git -C work/CelesteAndroid/external/SDL apply --ignore-whitespace <patch>` before the CelesteAndroid script. Not checked on a phone yet.
+
+**Checked on PC, at the phone's own 3120x1440 and 1440x3120:** Continue 8 of 8 after the fixes, save and reload after a full restart, rotating, map, pause, switching portrait mode in game, tilt with a still camera.
+All 161 levels load and rotate. One sweep part crashed on its way into TRIAL\NATURE_HUB (culling during a load, with six copies of the game running) and passed when run again; the sweep forces loads from its own thread, so this looks like the test, but it is not proven.
+**Not checked on the phone:** all of the above. The tilt direction and strength can only be judged there.
+**Known:** in full-screen portrait the map's button help is still cut off, and the D-pad covers the map legend there and in landscape. Boxed portrait has neither problem.
+FEZ.exe, Steam 1.12, SHA-1: 74f4d81a9465a6ab00aec186b3ca0d6bcdc5bd39

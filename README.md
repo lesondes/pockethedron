@@ -23,22 +23,24 @@ It holds no game files, no game code and no decompiled game code. You need to ow
 
 Early test builds. On a Galaxy S26 Ultra the game imports from a zip, patches on the phone, starts, plays in portrait and landscape, and keeps saves, at about 120 fps. All 161 levels load and rotate through their four views on the PC test host.
 
-Not checked yet on the phone: folder import, the save copy buttons, controller and touch switching, full play-throughs, OpenGL ES and long sessions. Steam leaderboards and achievements are off, since the game runs without Steam.
+Version 1.0.0 has been played on that phone, including boxed portrait and tilt 3D. A crash seen once when leaving the app is fixed in the build, but the fix has not been checked on a phone yet.
+
+Not confirmed yet on the phone: folder import, the save copy buttons, controller and touch switching, full play-throughs, OpenGL ES and long sessions. Steam leaderboards and achievements are off, since the game runs without Steam.
 
 ## Features
 
 - Import FEZ from a folder or a zip, patched on the phone
 - Touch controls: D-pad, optional stick in landscape, swipe to rotate the world, two fingers to look around, tap to walk to a spot
-- Button opacity, three sizes per layout, and a swipe direction setting
-- Full-screen portrait and landscape, with rotation in game and in menus
+- Touch control opacity from 5% to 100%, size from 50% to 120% for each layout, and a swipe direction setting
+- Landscape fills wide phone screens, with the controls and counters clear of the camera hole
+- Portrait as a 16:9 picture with the controls under it, or filling the whole screen; turn the phone in game or in menus
+- Tilt 3D: the sky layers shift as you tilt the phone (off, low, medium or high)
 - Controllers over Bluetooth; the touch overlay hides while a controller is in use
 - Copy saves out of the app and back in
 
 ## Planned
 
-1. Full-screen landscape tuned for wide phones, with the HUD clear of the camera hole
-2. Tilt 3D effect, where the background layers shift as you tilt the phone
-3. Later: a real camera tilt, a touch layout editor, and HAT mod loader support
+Later: a real camera tilt, a touch layout editor, and HAT mod loader support
 
 ## Requirements
 
@@ -47,9 +49,9 @@ Not checked yet on the phone: folder import, the save copy buttons, controller a
 
 ## Install
 
-There is no public build yet. When there is, it will be a launcher-only APK on the Releases page:
+The download is a launcher-only APK, with no game files in it:
 
-1. Install the APK.
+1. Install the APK from the [Releases page](https://github.com/lesondes/pockethedron/releases).
 2. Copy your FEZ install folder to the phone, or zip it first.
 3. Open PocketHedron, pick the folder or zip, and let it import and patch the game.
 

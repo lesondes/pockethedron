@@ -15,14 +15,15 @@ namespace FezAndroid
     static class Prefs
     {
         public static string PathOf(Context c) => System.IO.Path.Combine(c.FilesDir.AbsolutePath, "touch.cfg");
-        static readonly Dictionary<string, int> defaults = new() { ["opacity"] = 40, ["landscape"] = 1, ["portrait"] = 1, ["stick"] = 0, ["orient"] = 0, ["tapgo"] = 1, ["invert"] = 0 };
+        static readonly Dictionary<string, int> defaults = new() { ["opacity"] = 40, ["landscape"] = 100, ["portrait"] = 100, ["stick"] = 0, ["orient"] = 0, ["tapgo"] = 1, ["invert"] = 0, ["tall"] = 0, ["tilt"] = 2 };
 
         static Dictionary<string, int> Load(Context c)
         {
             var d = new Dictionary<string, int>(defaults);
             if (File.Exists(PathOf(c)))
                 foreach (var kv in File.ReadAllLines(PathOf(c)).Select(l => l.Split('=')))
-                    if (kv.Length == 2 && int.TryParse(kv[1], out int v)) d[kv[0]] = v;
+                    if (kv.Length == 2 && int.TryParse(kv[1], out int v))
+                        d[kv[0]] = kv[0] is "landscape" or "portrait" && v is >= 0 and <= 2 ? 80 + 20 * v : v; // older builds: small, medium, large
             return d;
         }
         public static int Get(Context c, string key) => Load(c)[key];
@@ -71,21 +72,26 @@ namespace FezAndroid
             void Row(string title, string key, params (string name, int value)[] options)
             {
                 var label = Ui.Text(c, title, 14, Ui.Cream); label.SetPadding(0, Ui.Dp(c, 10), 0, Ui.Dp(c, 4)); root.AddView(label);
-                var row = new LinearLayout(c); var all = new List<(TextView b, int v)>();
+                LinearLayout row = null; var all = new List<(TextView b, int v)>();
                 void Refresh() { int now = Prefs.Get(c, key); foreach (var (b, v) in all) Ui.Paint(b, v == now); }
+                int perLine = options.Length > 5 ? (options.Length + 1) / 2 : options.Length;
                 foreach (var (name, value) in options)
                 {
+                    if (all.Count % perLine == 0)
+                        root.AddView(row = new LinearLayout(c), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent) { TopMargin = all.Count > 0 ? Ui.Dp(c, 4) : 0 });
                     var b = Ui.Button(c, name, () => { Prefs.Set(c, key, value); Refresh(); changed?.Invoke(); });
                     all.Add((b, value));
                     row.AddView(b, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1) { RightMargin = Ui.Dp(c, 4) });
                 }
-                Refresh(); root.AddView(row);
+                Refresh();
             }
-            Row("BUTTON OPACITY", "opacity", ("20%", 20), ("40%", 40), ("60%", 60), ("80%", 80), ("100%", 100));
+            Row("TOUCH CONTROL OPACITY (LOWER = MORE SEE-THROUGH)", "opacity", ("5%", 5), ("10%", 10), ("20%", 20), ("30%", 30), ("40%", 40), ("60%", 60), ("80%", 80), ("100%", 100));
             Row("LANDSCAPE CONTROL", "stick", ("D-PAD", 0), ("STICK", 1));
-            Row("LANDSCAPE SIZE", "landscape", ("SMALL", 0), ("MEDIUM", 1), ("LARGE", 2));
-            Row("PORTRAIT SIZE", "portrait", ("SMALL", 0), ("MEDIUM", 1), ("LARGE", 2));
+            Row("TOUCH CONTROL SIZE, LANDSCAPE", "landscape", ("50%", 50), ("65%", 65), ("80%", 80), ("100%", 100), ("120%", 120));
+            Row("TOUCH CONTROL SIZE, PORTRAIT", "portrait", ("50%", 50), ("65%", 65), ("80%", 80), ("100%", 100), ("120%", 120));
             Row("SCREEN", "orient", ("AUTO", 0), ("LANDSCAPE", 1), ("PORTRAIT", 2));
+            Row("PORTRAIT PICTURE", "tall", ("16:9 BOX", 0), ("FULL SCREEN", 1));
+            if (TiltSensor.Exists(c)) Row("TILT 3D", "tilt", ("OFF", 0), ("LOW", 1), ("MEDIUM", 2), ("HIGH", 3));
             Row("TAP TO GO", "tapgo", ("ON", 1), ("OFF", 0));
             Row("SWIPE TO ROTATE", "invert", ("NORMAL", 0), ("REVERSED", 1));
             return root;

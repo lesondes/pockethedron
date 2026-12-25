@@ -18,7 +18,7 @@ namespace FezAndroid
             | ConfigChanges.KeyboardHidden | ConfigChanges.Navigation | ConfigChanges.UiMode | ConfigChanges.Density | ConfigChanges.SmallestScreenSize)]
     public class GameActivity : SDLActivity
     {
-        const string Tag = "FezSpike";
+        const string Tag = "PocketHedron";
 
         protected override string[] GetLibraries() => new[] { "SDL3" };
 
@@ -34,8 +34,14 @@ namespace FezAndroid
             RequestedOrientation = Prefs.Orientation(this);
             // Draw behind the camera cutout, so the picture really fills the screen.
             if (OperatingSystem.IsAndroidVersionAtLeast(28)) Window.Attributes.LayoutInDisplayCutoutMode = Android.Views.LayoutInDisplayCutoutMode.ShortEdges;
+            tilt = new TiltSensor(this);
             base.OnCreate(state);
+            Window.DecorView.SetOnApplyWindowInsetsListener(new CutoutListener());
         }
+
+        TiltSensor tilt;
+        protected override void OnResume() { base.OnResume(); tilt?.Run(FezShims.Tilt.On); }
+        protected override void OnPause() { tilt?.Run(false); base.OnPause(); }
 
         // SDL picks an orientation from its window; the player's setting decides instead.
         public override void SetOrientationBis(int w, int h, bool resizable, string hint) => ApplyOrientation();
@@ -48,7 +54,7 @@ namespace FezAndroid
             var scroll = new Android.Widget.ScrollView(this); scroll.AddView(SettingsPanel.Build(this, () =>
             {
                 FezShims.Touch.LoadConfig(Prefs.PathOf(this));
-                ApplyOrientation();
+                ApplyOrientation(); tilt?.Run(FezShims.Tilt.On);
             }));
             var d = new Dialog(this, Android.Resource.Style.ThemeDeviceDefaultDialogNoActionBar);
             d.SetContentView(scroll); d.Show();

@@ -16,7 +16,7 @@
       "id": "fez-pc",
       "label": "Your FEZ 1.12 PC folder (Steam or GOG), or a zip of it",
       "accepted": [
-        { "sha1": "0000000000000000000000000000000000000000", "label": "Steam 1.12 (placeholder: SHA-1 of FEZ.exe still to add)" }
+        { "sha1": "74f4d81a9465a6ab00aec186b3ca0d6bcdc5bd39", "label": "FEZ.exe, Steam 1.12" }
       ],
       "delivery": { "mode": "in_app_picker" },
       "pc_files": {

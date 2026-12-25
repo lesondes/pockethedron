@@ -26,7 +26,8 @@ namespace FezAndroid
             void Add(View v, int top = 10) => root.AddView(v, new LinearLayout.LayoutParams(Math.Min(Ui.Dp(this, 480), Resources.DisplayMetrics.WidthPixels - 2 * p), ViewGroup.LayoutParams.WrapContent) { TopMargin = Ui.Dp(this, top) });
             void Note(string s, Android.Graphics.Color col, float size = 14) { var t = Ui.Text(this, s, size, col); t.Gravity = GravityFlags.Center; Add(t); }
 
-            Note("TARBOOSH", Ui.Gold, 30); Note("v0.8  unofficial player for your own copy of FEZ", Ui.Cream, 12);
+            Note("POCKETHEDRON", Ui.Gold, 30); Note("Heavy is the fez.", Ui.Cream, 14);
+            Note("v" + PackageManager.GetPackageInfo(PackageName, 0).VersionName + "  unofficial player for your own copy of FEZ", Ui.Cream, 12);
             if (message != null) Note(message, Ui.Gold);
             bool ready = Installer.HasGame(this);
             if (ready) Add(Ui.Button(this, "PLAY", Play, true), 18);
@@ -92,7 +93,7 @@ namespace FezAndroid
                 string msg; bool ok = false;
                 try { msg = job(x); ok = true; }
                 catch (InstallException e) { msg = e.Message; }
-                catch (Exception e) { Android.Util.Log.Error("FezSpike", e.ToString()); msg = "That did not work: " + e.Message; }
+                catch (Exception e) { Android.Util.Log.Error("PocketHedron", e.ToString()); msg = "That did not work: " + e.Message; }
                 RunOnUiThread(() => { busy = false; Window.ClearFlags(WindowManagerFlags.KeepScreenOn); Show(msg); if (ok) then?.Invoke(); });
             }).Start();
         }
