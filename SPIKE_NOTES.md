@@ -1,12 +1,12 @@
-# Fez Android spike notes (Dec 24, 2026)
+# FEZ Android spike notes (Dec 24, 2026)
 
 ## Result: PASS
-Fez 1.12 (Steam) reached its title screen on the phone, then went further: save slot menu, main menu,
+FEZ 1.12 (Steam) reached its title screen on the phone, then went further: save slot menu, main menu,
 new game, Gomez walking in his room, and a trip to the home screen and back (it resumed on the pause menu).
 
 - Phone: SM-S948U, "S26 Ultra" (not the base S26 in the report). Android 16, SM8850, 3120x1440, Adreno 840.
 - Renderer: Vulkan through SDL_GPU. Preloading took about 2 seconds.
-- Memory: about 1.1 GB total PSS at the save menu. Fez keeps its .pak files in RAM.
+- Memory: about 1.1 GB total PSS at the save menu. FEZ keeps its .pak files in RAM.
 - Captures: `captures/` (kept out of git because they show game art).
 
 ## How it works
@@ -17,10 +17,10 @@ FEZ.exe and its DLLs are .NET code, so nothing was decompiled into the build or 
 | Problem | Fix |
 |---|---|
 | Music used old FNA's Vorbisfile (needs a native library) | Same API rebuilt on the stb_vorbis inside FAudio |
-| Fez calls SDL2 directly; current FNA uses SDL3 | Small stand-in. Reports "Linux", so saves follow XDG_DATA_HOME, set to the app's private storage |
-| Fez reads GPU limits from a removed FNA internal (IGLDevice) | InitializeCapabilities replaced |
+| FEZ calls SDL2 directly; current FNA uses SDL3 | Small stand-in. Reports "Linux", so saves follow XDG_DATA_HOME, set to the app's private storage |
+| FEZ reads GPU limits from a removed FNA internal (IGLDevice) | InitializeCapabilities replaced |
 | Removed DisplayMode comparison | Replaced |
-| Steam | SteamAPI.Init returns false; Fez has its own no-Steam path. Leaderboards and achievements are greyed out |
+| Steam | SteamAPI.Init returns false; FEZ has its own no-Steam path. Leaderboards and achievements are greyed out |
 | Windows-only error dialog, Bitmap field, msvcrt memcpy | Stubbed or replaced |
 | 32-bit flag on the game files | Cleared |
 
@@ -31,15 +31,15 @@ FEZ.exe and its DLLs are .NET code, so nothing was decompiled into the build or 
 Both come from the FNA commit CelesteAndroid pins (7c26942, Sept 23 2026), which sits in a run of new strictness checks.
 FNA later fixed the first and reverted the second (39d1e9e). It also fixed the "Disposing target that is still bound" exit error (7342fe5).
 Fix: use the FNA 26.12 release (ee5f78d) in `work/CelesteAndroid/external/FNA`, with FNA3D and FAudio rebuilt from it.
-Avoid FNA master for now: 4bac79f (after 26.12) forbids changing a used DepthStencilState, which Fez may do (not checked).
+Avoid FNA master for now: 4bac79f (after 26.12) forbids changing a used DepthStencilState, which FEZ may do (not checked).
 
 ## All-levels sweep (PC)
-`FezDesktop ... --sweep part parts start` loads every level with Fez's own loader and rotates through all four views.
+`FezDesktop ... --sweep part parts start` loads every level with FEZ's own loader and rotates through all four views.
 FNA 26.12: 161 of 161 levels, no crashes or load failures. It does not cover puzzles, cutscenes, menus, warps or the ending.
 
 ## Differences from the brief
 - CelesteAndroid was not built unchanged. It needs a copy of Celeste and an FMOD download behind an account.
-  Its native build script ran unchanged, and its FNA, SDL Java code and project settings are what the Fez app uses.
+  Its native build script ran unchanged, and its FNA, SDL Java code and project settings are what the PocketHedron app uses.
 - Patching ran on the PC. The real port should do it on the phone.
 - Game files were copied over adb. There is no import screen yet.
 
@@ -80,7 +80,7 @@ Label "Tarboosh" (a guess, package id still com.lesondes.fezspike so the save ca
 
 **New**
 - Launcher: import FEZ from a folder or zip, patch it on the phone, play, copy saves out and in, settings.
-- Touch: D-pad in both layouts by default (Fez's own hints show a D-pad), stick optional in landscape. Fez style pixel buttons.
+- Touch: D-pad in both layouts by default (FEZ's own hints show a D-pad), stick optional in landscape. FEZ style pixel buttons.
 - Opacity 20 to 100% in 20% steps (default 40), three sizes per layout, screen auto/landscape/portrait, tap to go on/off, swipe direction.
 - Full-screen portrait. Rotating works in game and in menus. The map and inventory hold the orientation while open.
 - Swipe rotates the view. Two fingers look around. Tap walks there, then talks or enters a door.
