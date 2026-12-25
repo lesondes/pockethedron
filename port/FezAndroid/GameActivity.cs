@@ -11,7 +11,7 @@ using Org.Libsdl.App;
 namespace FezAndroid
 {
     /// Runs the game, in its own process because Fez and FNA keep static state. Started by LauncherActivity.
-    [Activity(Name = "com.lesondes.fezspike.GameActivity", Label = "PocketHedron", Process = ":game", Exported = false,
+    [Activity(Name = "com.lesondes.pockethedron.GameActivity", Label = "PocketHedron", Process = ":game", Exported = false,
         Theme = "@android:style/Theme.Black.NoTitleBar.Fullscreen",
         HardwareAccelerated = true,
         ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.ScreenLayout | ConfigChanges.Keyboard
