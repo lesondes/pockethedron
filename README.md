@@ -23,22 +23,22 @@ It holds no game files, no game code and no decompiled game code. You need to ow
 
 Early test builds. On a Galaxy S26 Ultra the game imports from a zip, patches on the phone, starts, plays in portrait and landscape, and keeps saves, at about 120 fps. All 161 levels load and rotate through their four views on the PC test host.
 
-Not checked yet on the phone: folder import, the save copy buttons, controller and touch switching, full play-throughs, OpenGL ES and long sessions. Steam leaderboards and achievements are off, since the game runs without Steam.
+Not checked yet on the phone: version 1.0.0 itself (boxed portrait, camera hole margins, tilt 3D), folder import, the save copy buttons, controller and touch switching, full play-throughs, OpenGL ES and long sessions. Steam leaderboards and achievements are off, since the game runs without Steam.
 
 ## Features
 
 - Import FEZ from a folder or a zip, patched on the phone
 - Touch controls: D-pad, optional stick in landscape, swipe to rotate the world, two fingers to look around, tap to walk to a spot
 - Button opacity, three sizes per layout, and a swipe direction setting
-- Full-screen portrait and landscape, with rotation in game and in menus
+- Landscape fills wide phone screens, with the controls and counters clear of the camera hole
+- Portrait as a 16:9 picture with the controls under it, or filling the whole screen; turn the phone in game or in menus
+- Tilt 3D: the sky layers shift as you tilt the phone (off, low, medium or high)
 - Controllers over Bluetooth; the touch overlay hides while a controller is in use
 - Copy saves out of the app and back in
 
 ## Planned
 
-1. Full-screen landscape tuned for wide phones, with the HUD clear of the camera hole
-2. Tilt 3D effect, where the background layers shift as you tilt the phone
-3. Later: a real camera tilt, a touch layout editor, and HAT mod loader support
+Later: a real camera tilt, a touch layout editor, and HAT mod loader support
 
 ## Requirements
 
