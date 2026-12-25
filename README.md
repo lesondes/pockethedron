@@ -29,7 +29,7 @@ Not checked yet on the phone: version 1.0.0 itself (boxed portrait, camera hole 
 
 - Import FEZ from a folder or a zip, patched on the phone
 - Touch controls: D-pad, optional stick in landscape, swipe to rotate the world, two fingers to look around, tap to walk to a spot
-- Button opacity, three sizes per layout, and a swipe direction setting
+- Touch control opacity from 5% to 100%, size from 50% to 120% for each layout, and a swipe direction setting
 - Landscape fills wide phone screens, with the controls and counters clear of the camera hole
 - Portrait as a 16:9 picture with the controls under it, or filling the whole screen; turn the phone in game or in menus
 - Tilt 3D: the sky layers shift as you tilt the phone (off, low, medium or high)

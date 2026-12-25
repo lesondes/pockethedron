@@ -25,7 +25,7 @@ static class Host
         sm.GetMethod("InitializeSettings").Invoke(null, null);
         object st = sm.GetField("Settings").GetValue(null);
         void Set(string n, object v) { var p = st.GetType().GetProperty(n); p.SetValue(st, p.PropertyType.IsEnum ? Enum.Parse(p.PropertyType, (string)v) : v); }
-        Set("ScreenMode", "Windowed"); bool tall = a.Contains("--portrait"); Set("Width", tall ? 720 : 1560); Set("Height", tall ? 1560 : 720); Set("PauseOnLostFocus", false);
+        Set("ScreenMode", "Windowed"); bool tall = a.Contains("--portrait"); int big = a.Contains("--big") ? 2 : 1; Set("Width", big * (tall ? 720 : 1560)); Set("Height", big * (tall ? 1560 : 720)); Set("PauseOnLostFocus", false);
         sm.GetMethod("Save").Invoke(null, null);
         var fez = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(patched, "FEZ.dll"));
         int sw = Array.IndexOf(a, "--sweep"); // --sweep part parts start : load and rotate every level

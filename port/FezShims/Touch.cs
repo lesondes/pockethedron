@@ -23,7 +23,7 @@ namespace FezShims
         public static Action<bool> HoldOrientation;
 
         // Player settings, see LoadConfig.
-        static float opacity = 0.4f; static int sizeLandscape = 1, sizePortrait = 1; static bool invertSwipe, tapToGo = true, fullPortrait;
+        static float opacity = 0.4f; static float sizeLandscape = 1, sizePortrait = 1; static bool invertSwipe, tapToGo = true, fullPortrait;
         static volatile bool relayout; // a setting changed the shape of the picture
 
         /// Reads "name=value" lines. Safe to call again while the game runs.
@@ -35,9 +35,9 @@ namespace FezShims
                 var kv = line.Split('='); if (kv.Length != 2 || !int.TryParse(kv[1], out int v)) continue;
                 switch (kv[0])
                 {
-                    case "opacity": opacity = Math.Clamp(v, 20, 100) / 100f; break;
-                    case "landscape": sizeLandscape = Math.Clamp(v, 0, 2); break;
-                    case "portrait": sizePortrait = Math.Clamp(v, 0, 2); break;
+                    case "opacity": opacity = Math.Clamp(v, 5, 100) / 100f; break;
+                    case "landscape": sizeLandscape = Percent(v); break;
+                    case "portrait": sizePortrait = Percent(v); break;
                     case "stick": useStick = v != 0; break;
                     case "invert": invertSwipe = v != 0; break;
                     case "tapgo": tapToGo = v != 0; break;
@@ -46,6 +46,9 @@ namespace FezShims
                 }
             }
         }
+
+        /// 50 to 120 percent. Up to v0.8 the setting was 0, 1 or 2 for small, medium and large.
+        static float Percent(int v) => v switch { 0 => 0.8f, 1 => 1f, 2 => 1.2f, _ => Math.Clamp(v, 50, 120) / 100f };
 
         enum Zone { None, Stick, Button, Free }
         enum Mode { Game, Menu, Title, Map, Look }
@@ -74,7 +77,8 @@ namespace FezShims
         /// Pixels the camera hole takes from each edge: left, top, right, bottom. Set by the host.
         public static Vector4 SafeArea;
         static float Side => portrait ? 0 : Math.Max(SafeArea.X, SafeArea.Z); // same on both sides, so turning the phone round changes nothing
-        static float U => Math.Min(w, h) / 100f * (bars > 0 ? Math.Min(1, (h - Deck) / (0.78f * w)) : 1) * (portrait ? new[] { 0.8f, 0.95f, 1.08f }[sizePortrait] : new[] { 0.8f, 1f, 1.2f }[sizeLandscape]);
+        static float U => Math.Min(w, h) / 100f * (bars > 0 ? Math.Min(1, (h - Deck) / (0.78f * w)) : 1) * (portrait ? Math.Min(1.08f, 0.95f * sizePortrait) : sizeLandscape); // any larger and the controls would touch
+        static float G => Math.Min(w, h) / 100f; // for swipes and taps: the size setting must not change how far a finger has to move
         static float Deck => bars > 0 ? h - bars / 2 : h - 0.86f * w; // top of the portrait control area
         static Vector2 PadCentre => portrait ? new(w * 0.015f + 22f * U, Deck + (h - Deck) * 0.52f) : new(Side + 28 * U, h - 28 * U);
         /// The D-pad is what Fez shows in its hints, so landscape uses it too unless the player picks the stick.
@@ -265,7 +269,7 @@ namespace FezShims
             {
                 float d = Vector2.Distance(free[0].Now, free[1].Now);
                 if (pinch == 0) pinch = d;
-                else if (Math.Abs(d - pinch) > 10 * U) { Pulse(d > pinch ? Buttons.RightShoulder : Buttons.LeftShoulder); pinch = d; }
+                else if (Math.Abs(d - pinch) > 10 * G) { Pulse(d > pinch ? Buttons.RightShoulder : Buttons.LeftShoulder); pinch = d; }
                 free[0].Used = free[1].Used = true;
             }
             else
@@ -276,7 +280,7 @@ namespace FezShims
                 {
                     Vector2 d = Vector2.Zero;
                     foreach (var f in free) { d += f.Now - f.Start; f.Used = true; }
-                    d /= free.Length * 18 * U;
+                    d /= free.Length * 18 * G;
                     if (d.Length() > 1) d.Normalize();
                     look = new Vector2(d.X, -d.Y);
                 }
@@ -305,7 +309,7 @@ namespace FezShims
             if (mode != Mode.Menu && fingers.Values.Count(x => x.Zone == Zone.Free) > 1) return;
             Vector2 d = f.Now - f.Start;
             bool side = Math.Abs(d.X) > Math.Abs(d.Y);
-            if (Math.Max(Math.Abs(d.X), Math.Abs(d.Y)) < 7 * U) return;
+            if (Math.Max(Math.Abs(d.X), Math.Abs(d.Y)) < 7 * G) return;
             if (mode == Mode.Menu)
             {
                 Pulse(side ? (d.X > 0 ? Buttons.DPadRight : Buttons.DPadLeft) : (d.Y > 0 ? Buttons.DPadDown : Buttons.DPadUp));
@@ -316,7 +320,7 @@ namespace FezShims
 
         static void Release(Finger f)
         {
-            bool tap = !f.Used && f.Age <= 20 && Vector2.Distance(f.Start, f.Now) < 3 * U && f.Travel < 3 * U;
+            bool tap = !f.Used && f.Age <= 20 && Vector2.Distance(f.Start, f.Now) < 3 * G && f.Travel < 3 * G;
             // The stick side also takes taps, as long as the finger did not steer.
             if (!tap || f.Zone == Zone.Button || (f.Zone == Zone.Stick && Pad)) return;
             if (mode == Mode.Title) Pulse(Buttons.A);
@@ -585,6 +589,8 @@ namespace FezShims
         }
 
         static Color Fade(Color c, float a) => new(c.R, c.G, c.B, (byte)(255 * MathHelper.Clamp(a * opacity, 0, 1)));
+        /// Icons stay clearer than their buttons, but fade out with them at the lowest settings.
+        static float IconAlpha => opacity < 0.4f ? opacity * 1.875f : Math.Min(1, opacity + 0.35f);
         static int Size(float units) => Math.Max(7, (int)Math.Round(units * U / P)) | 1; // odd, so icons centre
 
         static void DrawButton(Btn b)
@@ -593,7 +599,7 @@ namespace FezShims
             Sprite(Shape.Box, Size(2 * b.R), c, on ? Color.White : Cream, on ? b.Tint : Night, 1f);
             int px = P * Math.Max(1, Size(2 * b.R) / 13), x0 = (int)c.X - px * 5 / 2, y0 = (int)c.Y - px * 5 / 2 - P / 2;
             for (int y = 0; y < 5; y++) for (int x = 0; x < 5; x++)
-                if (b.Icon[y][x] == '#') sb.Draw(dot, new Rectangle(x0 + x * px, y0 + y * px, px, px), new Color((on ? Night : b.Tint).R, (on ? Night : b.Tint).G, (on ? Night : b.Tint).B, (byte)(255 * Math.Min(1, opacity + 0.35f))));
+                if (b.Icon[y][x] == '#') sb.Draw(dot, new Rectangle(x0 + x * px, y0 + y * px, px, px), new Color((on ? Night : b.Tint).R, (on ? Night : b.Tint).G, (on ? Night : b.Tint).B, (byte)(255 * IconAlpha)));
         }
 
         static void DrawPad()

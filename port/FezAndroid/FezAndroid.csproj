@@ -6,7 +6,7 @@
     <RootNamespace>FezAndroid</RootNamespace>
     <ApplicationId>com.lesondes.pockethedron</ApplicationId>
     <ApplicationTitle>PocketHedron</ApplicationTitle>
-    <ApplicationVersion>10</ApplicationVersion>
+    <ApplicationVersion>11</ApplicationVersion>
     <ApplicationDisplayVersion>1.0.0</ApplicationDisplayVersion>
     <RuntimeIdentifiers>android-arm64</RuntimeIdentifiers>
     <!-- Settings carried over from CelesteAndroid (MIT); see its csproj for the reasons. -->

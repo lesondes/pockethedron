@@ -182,6 +182,27 @@ public static class Patcher
                 body.GetILProcessor().InsertAfter(i, Instruction.Create(OpCodes.Call, Touch("LogoSize", 1)));
         }
 
+        // Startup logos keep their shape when the screen turns.
+        var logos = shims.GetType("FezShims.Logos");
+        MethodReference Logos(string name) { Use(); return m.ImportReference(logos.Methods.Single(x => x.Name == name)); }
+        int pictures = 0;
+        foreach (var name in new[] { "Intro", "PolytronLogo" })
+        {
+            var body = m.GetType("FezGame.Components." + name)?.Methods.Single(x => x.Name == "Draw").Body; if (body == null) continue;
+            foreach (var i in body.Instructions.Where(x => x.Operand is MethodReference { Name: "Draw", DeclaringType.Name: "SpriteBatch" }).ToList())
+            {
+                string picture = null; // the picture is the first thing loaded for the call
+                for (var b = i.Previous; b != null && picture == null; b = b.Previous)
+                    if (b.Operand is FieldReference { Name: "spriteBatch" } && b.Next.Next?.Operand is FieldReference f) picture = f.Name;
+                if (picture is not ("PolytronText" or "TrixelEngineText" or "TrapdoorLogo")) continue;
+                i.OpCode = OpCodes.Call; i.Operand = Logos(picture); pictures++;
+            }
+            if (name != "Intro") continue;
+            var il = body.GetILProcessor(); var first = body.Instructions[0];
+            il.InsertBefore(first, il.Create(OpCodes.Ldarg_0)); il.InsertBefore(first, il.Create(OpCodes.Call, Logos("BeforeIntro")));
+        }
+        if (m.GetType("FezGame.Components.Intro") != null && pictures != 3) throw new InvalidOperationException($"Startup logos: found {pictures} of 3 pictures.");
+
         // Tilt 3D: shift the sky once the game has placed it.
         var sky = m.GetType("FezEngine.Components.SkyHost");
         if (sky != null)

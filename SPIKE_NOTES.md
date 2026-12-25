@@ -108,7 +108,10 @@ App id com.lesondes.pockethedron, so Android installs it beside the old test app
 - Landscape: controls and the cube and key counters keep clear of the camera hole.
 - Tilt 3D (`port/FezShims/Tilt.cs`): the gyroscope moves an imagined eye; stars, sky layers and clouds slide by depth, the level stays put. Whatever way the phone is held slowly becomes the middle. No sky, no effect, so most indoor rooms look the same.
 
+- Touch controls: opacity 5 to 100% (icons now fade too), size 50 to 120% for each layout. 120% is as large as they go before they touch. Swipe and tap distances no longer change with the size.
+
 **Found and fixed**
+- Startup logos were stretched if the phone turned after the game started: FEZ shapes them once. `Logos.cs` shapes them for each frame. The Trixel cube was also cropped in full-screen portrait.
 - Continue could leave the game stuck in its intro state: no touch controls, no pause menu. A race in FEZ between the first drawn frame and the end of loading; 4 of 7 runs here. Fixed in Intro.UpdateLogo.
 - A music fade while a stream was opening could end the game (OggStream.SyncAllFilter, no sound object yet). Seen once in 6 runs. Fades now skip streams that are not ready.
 
