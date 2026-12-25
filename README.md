@@ -4,7 +4,7 @@
 
 *Heavy is the fez.*
 
-A native Android port of FEZ that runs your own PC copy of the game. A LESONDES project.
+A native Android player for the Steam version of FEZ. It runs your own copy of the game on your phone. A LESONDES project.
 
 PocketHedron is a fan project. It is not made, supported or endorsed by Polytron Corporation. FEZ, its art, music and characters belong to Polytron.
 
@@ -17,15 +17,16 @@ PocketHedron is a fan project. It is not made, supported or endorsed by Polytron
 - A PC test host used to check every level before a phone build
 - A check that stops game files, decompiled code, app builds and signing keys from ever being committed
 
-It holds no game files, no game code and no decompiled game code. You need to own FEZ 1.12 for PC, from Steam or GOG.
+It holds no game files, no game code and no decompiled game code. You need FEZ v1.12 from Steam.
 
 ## Status
 
-Early test builds. On a Galaxy S26 Ultra the game imports from a zip, patches on the phone, starts, plays in portrait and landscape, and keeps saves, at about 120 fps. All 161 levels load and rotate through their four views on the PC test host.
+PocketHedron v1.0.0 is out, the first release. It's been played on a Galaxy S26 Ultra, at about 120 fps.
 
-Version 1.0.0 has been played on that phone, including boxed portrait and tilt 3D. A crash seen once when leaving the app is fixed in the build, but the fix has not been checked on a phone yet.
-
-Not confirmed yet on the phone: folder import, the save copy buttons, controller and touch switching, full play-throughs, OpenGL ES and long sessions. Steam leaderboards and achievements are off, since the game runs without Steam.
+Known issues:
+- On-screen buttons can cover part of the map legend in landscape mode.
+- Tested so far only on a Galaxy S26 Ultra.
+- Steam leaderboards and achievements are off, since the game runs without Steam.
 
 ## Features
 
@@ -45,15 +46,16 @@ Later: a real camera tilt, a touch layout editor, and HAT mod loader support
 ## Requirements
 
 - An ARM64 Android phone with Android 8 or newer (tested so far only on a Galaxy S26 Ultra)
-- Your own copy of FEZ 1.12 for PC (Steam or GOG)
+- FEZ v1.12 from Steam
 
 ## Install
 
-The download is a launcher-only APK, with no game files in it:
+The download is a launcher-only APK. No game files are included (FEZ v1.12 needed from Steam).
 
-1. Install the APK from the [Releases page](https://github.com/lesondes/pockethedron/releases).
-2. Copy your FEZ install folder to the phone, or zip it first.
-3. Open PocketHedron, pick the folder or zip, and let it import and patch the game.
+1. Download the APK from the [Releases page](https://github.com/lesondes/pockethedron/releases) and install it.
+2. Zip the FEZ folder from your Steam install.
+3. Open PocketHedron, tap CHOOSE FEZ ZIP, pick your file.
+4. Press PLAY.
 
 Never share an APK, folder or zip that holds your game files.
 
