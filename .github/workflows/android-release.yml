@@ -1,0 +1,166 @@
+name: Android release
+# Builds the launcher-only APK (no game files) and signs it with the release key.
+#
+# - Pull requests: a test build signed with a throwaway debug key, to check that
+#   the build still works. Nothing is uploaded or released.
+# - A pushed tag like v0.9.0: a release build signed with the release key from the
+#   repo secrets, attached with recompa.json and SHA256SUMS to a DRAFT release.
+#   Nothing is public until someone publishes the draft by hand.
+#
+# Release key secrets (Settings > Secrets and variables > Actions):
+#   ANDROID_KEYSTORE_BASE64  the .keystore file, base64 encoded
+#   ANDROID_KEYSTORE_PASSWORD
+#   ANDROID_KEY_ALIAS
+#   ANDROID_KEY_PASSWORD
+# The keystore itself is never committed (see .gitignore and the game file guard).
+on:
+  pull_request:
+    paths:
+      - 'port/**'
+      - 'recompa.json'
+      - '.github/workflows/android-release.yml'
+      - '.github/scripts/**'
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  # Pins, matching the Dec 24 spike build (SPIKE_NOTES.md).
+  CELESTE_ANDROID_COMMIT: 1f96129e79dc235c174a52a902a3ef26fc8fd2ff
+  FNA_TAG: '26.12'
+  FNA_COMMIT: ee5f78df57d5f76fe48991ad99bff92b9eac2c91
+  NDK_VERSION: 27.3.13750724
+  ANDROID_PLATFORM: android-36
+  BUILD_TOOLS: 36.0.0
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the app version
+        id: ver
+        run: |
+          csproj=port/FezAndroid/FezAndroid.csproj
+          name=$(sed -n 's:.*<ApplicationDisplayVersion>\(.*\)</ApplicationDisplayVersion>.*:\1:p' "$csproj")
+          code=$(sed -n 's:.*<ApplicationVersion>\(.*\)</ApplicationVersion>.*:\1:p' "$csproj")
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "App version $name (code $code)"
+          if [ "$RELEASE" = true ] && [ "${GITHUB_REF_NAME#v}" != "$name" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match ApplicationDisplayVersion $name in $csproj."
+            exit 1
+          fi
+
+      - name: Check recompa.json
+        run: |
+          pipx run check-jsonschema --schemafile https://recompa.app/schema/recompa.json recompa.json
+          if grep -q '"sha1": "0\{40\}"' recompa.json; then
+            msg="recompa.json still has the placeholder SHA-1. Add the SHA-1 of FEZ.exe (Steam 1.12, and GOG 1.12 if known)."
+            if [ "$RELEASE" = true ]; then echo "::error::$msg"; exit 1; else echo "::warning::$msg"; fi
+          fi
+
+      - name: Check the release key secrets
+        if: env.RELEASE == 'true'
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          for v in KS KS_PASS ALIAS KEY_PASS; do
+            [ -n "${!v}" ] || { echo "::error::A release key secret is missing ($v). Releases are never signed with a debug key."; exit 1; }
+          done
+
+      - name: Get CelesteAndroid, SDL and FNA 26.12
+        run: |
+          dir=work/CelesteAndroid
+          git init -q "$dir"
+          git -C "$dir" fetch -q --depth 1 https://github.com/BelmanteGu/CelesteAndroid "$CELESTE_ANDROID_COMMIT"
+          git -C "$dir" checkout -q FETCH_HEAD
+          git -C "$dir" submodule update --init --depth 1 external/SDL
+          rm -rf "$dir/external/FNA"
+          git clone -q --depth 1 --branch "$FNA_TAG" --recurse-submodules --shallow-submodules \
+            https://github.com/FNA-XNA/FNA.git "$dir/external/FNA"
+          [ "$(git -C "$dir/external/FNA" rev-parse HEAD)" = "$FNA_COMMIT" ] || { echo "::error::FNA tag $FNA_TAG moved"; exit 1; }
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.405'
+
+      - name: Install the Android SDK parts, NDK and .NET Android workload
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq ninja-build
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;$ANDROID_PLATFORM" "build-tools;$BUILD_TOOLS" "ndk;$NDK_VERSION" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+          dotnet workload install android
+
+      - name: Build SDL3, FNA3D and FAudio
+        run: bash .github/scripts/build-natives-android.sh "$PWD/work/CelesteAndroid"
+
+      - name: Build the APK
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          signing=()
+          if [ "$RELEASE" = true ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            signing=(-p:AndroidKeyStore=true
+              "-p:AndroidSigningKeyStore=$RUNNER_TEMP/release.keystore"
+              "-p:AndroidSigningKeyAlias=$ALIAS"
+              -p:AndroidSigningStorePass=env:ANDROID_KEYSTORE_PASSWORD
+              -p:AndroidSigningKeyPass=env:ANDROID_KEY_PASSWORD)
+          fi
+          dotnet publish port/FezAndroid/FezAndroid.csproj -c Release -o out/publish -nologo \
+            "-p:AndroidSdkDirectory=$ANDROID_HOME" "-p:JavaSdkDirectory=$JAVA_HOME" "${signing[@]}"
+          rm -f "$RUNNER_TEMP/release.keystore"
+
+      - name: Check the APK
+        id: apk
+        run: |
+          apk=$(ls out/publish/*-Signed.apk | head -n 1)
+          [ -f "$apk" ] || { echo "::error::No signed APK was built."; exit 1; }
+          # Launcher only: no game files may ever be inside.
+          if unzip -Z1 "$apk" | grep -iE '(^|/)(fez\.exe|content/)|\.(xnb|pak|xwb|xsb|xgs|ogg)$'; then
+            echo "::error::The APK holds game files."; exit 1
+          fi
+          certs=$("$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --print-certs "$apk")
+          echo "$certs" | grep -E 'Signer #1 certificate (DN|SHA-256)'
+          if [ "$RELEASE" = true ] && echo "$certs" | grep -q 'CN=Android Debug'; then
+            echo "::error::The release APK is signed with a debug key."; exit 1
+          fi
+          name="PocketHedron-v${{ steps.ver.outputs.name }}-android-arm64.apk"
+          mkdir -p out/release
+          cp "$apk" "out/release/$name"
+          cp recompa.json out/release/
+          (cd out/release && sha256sum "$name" recompa.json > SHA256SUMS && cat SHA256SUMS)
+
+      - name: Attach to a draft release
+        if: env.RELEASE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s\n\n%s\n' \
+            "Launcher-only APK: it holds no game files. You need your own copy of FEZ 1.12 for PC (Steam or GOG)." \
+            "Install the APK, copy your FEZ folder to the phone (or zip it first), then pick it in PocketHedron." > out/notes.md
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+            --title "PocketHedron $GITHUB_REF_NAME" --notes-file out/notes.md \
+            out/release/*
