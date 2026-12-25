@@ -23,7 +23,9 @@ It holds no game files, no game code and no decompiled game code. You need to ow
 
 Early test builds. On a Galaxy S26 Ultra the game imports from a zip, patches on the phone, starts, plays in portrait and landscape, and keeps saves, at about 120 fps. All 161 levels load and rotate through their four views on the PC test host.
 
-Not checked yet on the phone: version 1.0.0 itself (boxed portrait, camera hole margins, tilt 3D), folder import, the save copy buttons, controller and touch switching, full play-throughs, OpenGL ES and long sessions. Steam leaderboards and achievements are off, since the game runs without Steam.
+Version 1.0.0 has been played on that phone, including boxed portrait and tilt 3D. Known issue: the game crashed once when leaving the app shortly after coming back to it, so save before switching apps.
+
+Not confirmed yet on the phone: folder import, the save copy buttons, controller and touch switching, full play-throughs, OpenGL ES and long sessions. Steam leaderboards and achievements are off, since the game runs without Steam.
 
 ## Features
 
@@ -47,9 +49,9 @@ Later: a real camera tilt, a touch layout editor, and HAT mod loader support
 
 ## Install
 
-There is no public build yet. When there is, it will be a launcher-only APK on the Releases page:
+The download is a launcher-only APK, with no game files in it:
 
-1. Install the APK.
+1. Install the APK from the [Releases page](https://github.com/lesondes/pockethedron/releases).
 2. Copy your FEZ install folder to the phone, or zip it first.
 3. Open PocketHedron, pick the folder or zip, and let it import and patch the game.
 
