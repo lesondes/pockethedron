@@ -59,19 +59,35 @@ The download is a launcher-only APK. No game files are included (FEZ v1.12 neede
 
 Never share an APK, folder or zip that holds your game files.
 
+Saves stay inside the app and are not part of Android's cloud backup. Use COPY SAVES TO A FOLDER before you uninstall PocketHedron or move to a new phone.
+
+## Check your download
+
+Get PocketHedron only from the [Releases page](https://github.com/lesondes/pockethedron/releases). Each release has a SHA256SUMS file with the checksum of its APK. Releases are signed with the LESONDES key, whose certificate SHA-256 is:
+
+    85:AF:78:1B:FF:EB:46:1C:17:BA:3D:99:A5:AE:FA:98:32:17:EA:08:85:A2:2E:BC:53:54:84:B6:72:4B:23:85
+
+An APK that doesn't match its release's SHA256SUMS, or is signed with another certificate, did not come from this repo.
+
 ## Building
 
 The build uses CelesteAndroid's FNA, SDL and native library setup. Build notes are in SPIKE_NOTES.md until a fuller guide is written. Before committing, point git at the repo's hooks so the game file check runs:
 
     git config core.hooksPath .githooks
 
+Builds also pack the licence texts in licenses/ into the APK. licenses/README.md explains why they are needed and how to keep them current.
+
+Keep personal details out of the repo. That means no real names or initials, personal emails, PC or phone account names, folder paths from your own PC (like a C:\Users folder or a game drive), or device model and serial numbers, in files, commit messages, issues, pull requests or release text. This repo is public, and its history keeps everything ever committed. Naming the phone a build was tested on, like Galaxy S26 Ultra, is fine. The game file check blocks some of these on its own (personal commit emails and Windows user folder paths).
+
 ## Credits
 
 - [CelesteAndroid](https://github.com/BelmanteGu/CelesteAndroid) by BelmanteGu, the approach, FNA setup and Android groundwork this port builds on (MIT)
 - [FNA](https://github.com/FNA-XNA/FNA) by Ethan Lee and the MonoGame Team (Microsoft Public License)
-- [FNA3D](https://github.com/FNA-XNA/FNA3D) and [FAudio](https://github.com/FNA-XNA/FAudio) by Ethan Lee and contributors (zlib)
-- [SDL](https://www.libsdl.org/) (zlib)
+- [FNA3D](https://github.com/FNA-XNA/FNA3D) by Ethan Lee, with [MojoShader](https://github.com/icculus/mojoshader) by Ryan C. Gordon (zlib)
+- [FAudio](https://github.com/FNA-XNA/FAudio) by Ethan Lee, Luigi Auriemma and the MonoGame Team (zlib), with [stb_vorbis](https://github.com/nothings/stb) by Sean Barrett (MIT or public domain)
+- [SDL](https://www.libsdl.org/) by Sam Lantinga and contributors (zlib), with [HIDAPI](https://github.com/libusb/hidapi) by Alan Ott, Signal 11 Software (BSD-style or the original HIDAPI licence)
 - [Mono.Cecil](https://github.com/jbevain/cecil) by Jb Evain (MIT)
+- [.NET](https://github.com/dotnet/runtime) and [.NET for Android](https://github.com/dotnet/android) by the .NET Foundation and Contributors (MIT)
 - [HAT](https://github.com/FEZModding/HAT) by the FEZModding community, the mod loader planned for later (MIT)
 - FNADroid by 0x0ade, earlier work on FNA for Android
 - FEZ by Polytron Corporation
@@ -82,4 +98,4 @@ See THIRD_PARTY_NOTICES.md.
 
 ## Licence
 
-The code in this repo is under the MIT License (see LICENSE). Third-party components keep their own licences. FEZ itself is not covered by any licence here.
+The code in this repo is under the MIT License (see LICENSE). Third-party components keep their own licences. Builds after v1.0.0 carry their full texts inside the APK, and the launcher shows them under OPEN SOURCE LICENCES. FEZ itself is not covered by any licence here.
