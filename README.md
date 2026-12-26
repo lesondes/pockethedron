@@ -77,6 +77,8 @@ The build uses CelesteAndroid's FNA, SDL and native library setup. Build notes a
 
 Builds also pack the licence texts in licenses/ into the APK. licenses/README.md explains why they are needed and how to keep them current.
 
+Keep personal details out of the repo. That means no real names or initials, personal emails, PC or phone account names, folder paths from your own PC (like a C:\Users folder or a game drive), or device model and serial numbers, in files, commit messages, issues, pull requests or release text. This repo is public, and its history keeps everything ever committed. Naming the phone a build was tested on, like Galaxy S26 Ultra, is fine. The game file check blocks some of these on its own (personal commit emails and Windows user folder paths).
+
 ## Credits
 
 - [CelesteAndroid](https://github.com/BelmanteGu/CelesteAndroid) by BelmanteGu, the approach, FNA setup and Android groundwork this port builds on (MIT)

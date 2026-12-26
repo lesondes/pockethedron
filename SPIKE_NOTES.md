@@ -4,7 +4,7 @@
 FEZ 1.12 (Steam) reached its title screen on the phone, then went further: save slot menu, main menu,
 new game, Gomez walking in his room, and a trip to the home screen and back (it resumed on the pause menu).
 
-- Phone: SM-S948U, "S26 Ultra" (not the base S26 in the report). Android 16, SM8850, 3120x1440, Adreno 840.
+- Phone: Galaxy S26 Ultra, Adreno 840 GPU.
 - Renderer: Vulkan through SDL_GPU. Preloading took about 2 seconds.
 - Memory: about 1.1 GB total PSS at the save menu. FEZ keeps its .pak files in RAM.
 - Captures: `captures/` (kept out of git because they show game art).
@@ -26,7 +26,7 @@ FEZ.exe and its DLLs are .NET code, so nothing was decompiled into the build or 
 
 ## Crashes found on the phone, one cause
 1. Starting a new game: `GraphicsDevice.SetVertexBuffers`, "This method does not accept null".
-2. Walking through the first doorway (found by D): `Texture2D.GetData` in SkyHost.InitializeSky, "The rectangle is too large or too small".
+2. Walking through the first doorway (found while playing on the phone): `Texture2D.GetData` in SkyHost.InitializeSky, "The rectangle is too large or too small".
 
 Both come from the FNA commit CelesteAndroid pins (7c26942, Sept 23 2026), which sits in a run of new strictness checks.
 FNA later fixed the first and reverted the second (39d1e9e). It also fixed the "Disposing target that is still bound" exit error (7342fe5).
@@ -47,7 +47,7 @@ FNA 26.12: 161 of 161 levels, no crashes or load failures. It does not cover puz
 - The doorway fix on the phone itself (the sweep ran on the PC).
 - On the phone: world rotation, outdoor levels, save and reload, frame rate, long sessions, OpenGL ES, normal exit.
 
-D confirmed on the phone: sound works. The log shows a PS5 controller connected and recognised.
+Confirmed on the phone: sound works, and the log shows a controller connected and recognised.
 
 ## Known issues looked up
 - CelesteAndroid: needs forced landscape (#4, #8), invariant culture (#2), Esc acting as Back (#5), first-time JIT stutter (#13).
@@ -94,7 +94,7 @@ Label "Tarboosh" (a guess, package id still com.lesondes.fezspike so the save ca
 - Debug FNA stops on NaN matrices, and opening the inventory makes a harmless one. The builds now use release FNA.
 
 **Checked on PC:** all 161 levels (see work/sweep*.log), new game, movement, jump, tap to go, door, swipe rotate, map, inventory, pause, rotating in menus and in game.
-**Checked on the phone:** zip import, patching, start, portrait title, about 120 fps in D's own session, save kept.
+**Checked on the phone:** zip import, patching, start, portrait title, about 120 fps in a play session, save kept.
 **Not checked on the phone:** the final update itself (D-pad in landscape), menus after rotating, folder import, save copy buttons, the in-game settings button, controller and touch switching.
 **Known:** in portrait the map's button help is cut off at the right, and the map legend sits under the D-pad. Tap to go does not plan routes.
 
@@ -117,7 +117,7 @@ App id com.lesondes.pockethedron, so Android installs it beside the old test app
 
 - Crash when the app closes from the background (seen once on the S26 Ultra, in vkDestroySurfaceKHR). Bug in SDL 3.4.16, also in its main branch on 2026-12-25: with the window gone, SDL destroys the Vulkan surface, fails to make a new one and keeps the old handle, so closing destroys it twice. Patched by `.github/patches/sdl-android-surface.patch`, which the native build script applies. On Windows, apply it with `git -C work/CelesteAndroid/external/SDL apply --ignore-whitespace <patch>` before the CelesteAndroid script. Not checked on a phone yet.
 
-**Checked on PC, at the phone's own 3120x1440 and 1440x3120:** Continue 8 of 8 after the fixes, save and reload after a full restart, rotating, map, pause, switching portrait mode in game, tilt with a still camera.
+**Checked on PC, at the phone's own screen size in landscape and portrait:** Continue 8 of 8 after the fixes, save and reload after a full restart, rotating, map, pause, switching portrait mode in game, tilt with a still camera.
 All 161 levels load and rotate. One sweep part crashed on its way into TRIAL\NATURE_HUB (culling during a load, with six copies of the game running) and passed when run again; the sweep forces loads from its own thread, so this looks like the test, but it is not proven.
 **Not checked on the phone:** all of the above. The tilt direction and strength can only be judged there.
 **Known:** in full-screen portrait the map's button help is still cut off, and the D-pad covers the map legend there and in landscape. Boxed portrait has neither problem.
