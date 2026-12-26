@@ -1,4 +1,6 @@
 using System;
+using System.IO;
+using System.Linq;
 using System.Threading;
 using Android.App;
 using Android.Content;
@@ -21,6 +23,7 @@ namespace FezAndroid
 
         void Show(string message)
         {
+            Back(null);
             root = new LinearLayout(this) { Orientation = Orientation.Vertical }; int p = Ui.Dp(this, 20); root.SetPadding(p, p, p, p);
             root.SetGravity(GravityFlags.CenterHorizontal);
             void Add(View v, int top = 10) => root.AddView(v, new LinearLayout.LayoutParams(Math.Min(Ui.Dp(this, 480), Resources.DisplayMetrics.WidthPixels - 2 * p), ViewGroup.LayoutParams.WrapContent) { TopMargin = Ui.Dp(this, top) });
@@ -40,8 +43,45 @@ namespace FezAndroid
                 Add(Ui.Button(this, "LOAD SAVES FROM A FOLDER", () => Pick(SavesIn)));
             }
             Add(SettingsPanel.Build(this, null), 18);
+            Add(Ui.Button(this, "OPEN SOURCE LICENCES", ShowLicences), 18);
             var scroll = new ScrollView(this); scroll.SetBackgroundColor(Ui.Sky); scroll.SetFitsSystemWindows(true); scroll.AddView(root); SetContentView(scroll);
         }
+
+        /// The licence texts of the open source parts inside the APK (assets/licenses, see licenses/README.md).
+        /// MIT and Ms-PL ask for their notices in every copy, so the app carries them and shows them here.
+        void ShowLicences()
+        {
+            if (busy) return;
+            var list = new LinearLayout(this) { Orientation = Orientation.Vertical }; int p = Ui.Dp(this, 20); list.SetPadding(p, p, p, p);
+            void Add(View v, int top) => list.AddView(v, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent) { TopMargin = Ui.Dp(this, top) });
+            Add(Ui.Button(this, "BACK", () => Show(null)), 0);
+            Add(Ui.Text(this, "OPEN SOURCE LICENCES", 20, Ui.Gold), 18);
+            Add(Ui.Text(this, "PocketHedron is built on the open source software below. Several of their licences ask that these notices come with every copy of the app, so each one is shown here in full.", 13, Ui.Cream), 10);
+            var names = (Assets.List("licenses") ?? Array.Empty<string>()).OrderBy(n => n.StartsWith("PocketHedron") ? 0 : 1).ThenBy(n => n, StringComparer.OrdinalIgnoreCase);
+            foreach (string name in names)
+            {
+                Add(Ui.Text(this, Path.GetFileNameWithoutExtension(name), 15, Ui.Gold), 22);
+                using var r = new StreamReader(Assets.Open("licenses/" + name));
+                var body = new TextView(this) { Text = r.ReadToEnd(), Typeface = Android.Graphics.Typeface.Monospace, TextSize = 11 };
+                body.SetTextColor(Ui.Cream); body.SetTextIsSelectable(true); Add(body, 6);
+            }
+            Add(Ui.Button(this, "BACK", () => Show(null)), 22);
+            var scroll = new ScrollView(this); scroll.SetBackgroundColor(Ui.Sky); scroll.SetFitsSystemWindows(true); scroll.AddView(list); SetContentView(scroll);
+            Back(() => Show(null));
+        }
+
+        // The phone's back gesture leaves the licence page instead of closing the app.
+        Action back; BackCallback backCallback;
+        void Back(Action action)
+        {
+            back = action;
+            if (!OperatingSystem.IsAndroidVersionAtLeast(33)) return;
+            if (action != null && backCallback == null) OnBackInvokedDispatcher.RegisterOnBackInvokedCallback(0, backCallback = new BackCallback(() => back?.Invoke()));
+            else if (action == null && backCallback != null) { OnBackInvokedDispatcher.UnregisterOnBackInvokedCallback(backCallback); backCallback = null; }
+        }
+#pragma warning disable CA1422, CS0672 // phones that don't use the callback above call this instead
+        public override void OnBackPressed() { if (back != null) back(); else base.OnBackPressed(); }
+#pragma warning restore CA1422, CS0672
 
         void Pick(int what)
         {
@@ -97,5 +137,12 @@ namespace FezAndroid
                 RunOnUiThread(() => { busy = false; Window.ClearFlags(WindowManagerFlags.KeepScreenOn); Show(msg); if (ok) then?.Invoke(); });
             }).Start();
         }
+    }
+
+    sealed class BackCallback : Java.Lang.Object, Android.Window.IOnBackInvokedCallback
+    {
+        readonly Action action;
+        public BackCallback(Action a) { action = a; }
+        public void OnBackInvoked() => action();
     }
 }

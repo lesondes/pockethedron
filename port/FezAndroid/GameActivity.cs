@@ -71,8 +71,11 @@ namespace FezAndroid
         {
             string files = FilesDir.AbsolutePath, game = Path.Combine(files, "game"), patched = Path.Combine(files, "patched"), user = Path.Combine(files, "user");
             FezShims.Glue.LogSink = m => Log.Info(Tag, m);
+#if DEBUG
+            // Test builds only: the launcher is open to other apps, so a release build never takes a graphics driver from outside.
             string driver = Intent?.GetStringExtra("driver");
             if (!string.IsNullOrEmpty(driver)) SDL3.SDL.SDL_SetHint("FNA3D_FORCE_DRIVER", driver);
+#endif
             SDL3.SDL.SDL_SetHint("SDL_TOUCH_MOUSE_EVENTS", "0"); // the touch layer does its own menu taps
             SDL3.SDL.SDL_SetHint("SDL_ANDROID_TRAP_BACK_BUTTON", "1");
             FezShims.Touch.Enabled = FezShims.Touch.FollowScreen = true;

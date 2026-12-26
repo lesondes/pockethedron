@@ -26,6 +26,11 @@
     <ProjectReference Include="../FezShims/FezShims.csproj" />
     <ProjectReference Include="../FezPatcher/FezPatcher.csproj" />
   </ItemGroup>
+  <!-- Licence notices for the open source parts inside the APK, shown by the launcher. MIT and Ms-PL ask for them in every copy; see licenses/README.md. -->
+  <ItemGroup>
+    <AndroidAsset Include="$(RepoRoot)licenses/*.txt" Link="licenses/%(Filename)%(Extension)" LogicalName="licenses/%(Filename)%(Extension)" />
+    <AndroidAsset Include="$(RepoRoot)LICENSE" Link="licenses/PocketHedron-LICENSE.txt" LogicalName="licenses/PocketHedron-LICENSE.txt" />
+  </ItemGroup>
   <!-- The on-device patcher reads the shim as a file; inside the APK assemblies are packed. -->
   <Target Name="AddShimAsset" BeforeTargets="_ComputeAndroidAssetsPaths" DependsOnTargets="ResolveReferences">
     <ItemGroup><AndroidAsset Include="@(ReferencePath)" Condition="'%(Filename)' == 'FezShims'" LogicalName="FezShims.dll" /></ItemGroup>

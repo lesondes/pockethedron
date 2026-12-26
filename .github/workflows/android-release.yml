@@ -20,6 +20,8 @@ on:
       - 'recompa.json'
       - '.github/workflows/android-release.yml'
       - '.github/scripts/**'
+      - 'licenses/**'
+      - 'LICENSE'
   push:
     tags: ['v*']
 permissions:
@@ -44,7 +46,7 @@ jobs:
     env:
       RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Read the app version
         id: ver
@@ -62,9 +64,10 @@ jobs:
 
       - name: Check recompa.json
         run: |
-          pipx run check-jsonschema --schemafile https://recompa.app/schema/recompa.json recompa.json
+          # Pinned, because this job later signs the APK with the release key.
+          pipx run --spec check-jsonschema==0.40.0 check-jsonschema --schemafile https://recompa.app/schema/recompa.json recompa.json
           if grep -q '"sha1": "0\{40\}"' recompa.json; then
-            msg="recompa.json still has the placeholder SHA-1. Add the SHA-1 of FEZ.exe (Steam 1.12, and GOG 1.12 if known)."
+            msg="recompa.json still has the placeholder SHA-1. Add the SHA-1 of FEZ.exe (Steam 1.12)."
             if [ "$RELEASE" = true ]; then echo "::error::$msg"; exit 1; else echo "::warning::$msg"; fi
           fi
 
@@ -92,12 +95,34 @@ jobs:
             https://github.com/FNA-XNA/FNA.git "$dir/external/FNA"
           [ "$(git -C "$dir/external/FNA" rev-parse HEAD)" = "$FNA_COMMIT" ] || { echo "::error::FNA tag $FNA_TAG moved"; exit 1; }
 
-      - uses: actions/setup-java@v5
+      - name: Check the licence files against their sources
+        # licenses/ is packed into the APK (see licenses/README.md). If a pinned version
+        # brings a changed licence file, the copy in licenses/ has to be updated first.
+        run: |
+          dir=work/CelesteAndroid fna=work/CelesteAndroid/external/FNA sdl=work/CelesteAndroid/external/SDL
+          bad=0
+          same() { diff -q --strip-trailing-cr "$1" "licenses/$2" > /dev/null || { echo "::error::licenses/$2 differs from $1"; bad=1; }; }
+          same "$dir/LICENSE" CelesteAndroid-LICENSE.txt
+          same "$fna/licenses/LICENSE" FNA-LICENSE.txt
+          same "$fna/licenses/monoxna.LICENSE" FNA-MonoXna-LICENSE.txt
+          same "$fna/licenses/lzxdecoder.LICENSE" FNA-LzxDecoder-LICENSE.txt
+          same "$fna/lib/FNA3D/LICENSE" FNA3D-LICENSE.txt
+          same "$fna/lib/FNA3D/MojoShader/LICENSE.txt" MojoShader-LICENSE.txt
+          same "$fna/lib/FAudio/LICENSE" FAudio-LICENSE.txt
+          awk '/^This software is available under 2 licenses/{p=1} p&&/^\*\//{exit} p' "$fna/lib/FAudio/src/stb_vorbis.h" > "$RUNNER_TEMP/stb_vorbis.txt"
+          same "$RUNNER_TEMP/stb_vorbis.txt" stb_vorbis-LICENSE.txt
+          same "$sdl/LICENSE.txt" SDL3-LICENSE.txt
+          same "$sdl/src/hidapi/LICENSE.txt" HIDAPI-LICENSE.txt
+          same "$sdl/src/hidapi/LICENSE-bsd.txt" HIDAPI-LICENSE-bsd.txt
+          same "$sdl/src/hidapi/LICENSE-orig.txt" HIDAPI-LICENSE-orig.txt
+          exit $bad
+
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           distribution: temurin
           java-version: '21'
 
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
         with:
           dotnet-version: '10.0.405'
 
@@ -142,6 +167,10 @@ jobs:
           if unzip -Z1 "$apk" | grep -iE '(^|/)(fez\.exe|content/)|\.(xnb|pak|xwb|xsb|xgs|ogg)$'; then
             echo "::error::The APK holds game files."; exit 1
           fi
+          # The licence texts must ship in every copy (licenses/README.md).
+          want=$(( $(ls licenses/*.txt | wc -l) + 1 ))
+          got=$(unzip -Z1 "$apk" | grep -c '^assets/licenses/.*\.txt$' || true)
+          [ "$got" = "$want" ] || { echo "::error::The APK holds $got licence files, $want expected."; exit 1; }
           certs=$("$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --print-certs "$apk")
           echo "$certs" | grep -E 'Signer #1 certificate (DN|SHA-256)'
           if [ "$RELEASE" = true ] && echo "$certs" | grep -q 'CN=Android Debug'; then
@@ -152,15 +181,18 @@ jobs:
           cp "$apk" "out/release/$name"
           cp recompa.json out/release/
           (cd out/release && sha256sum "$name" recompa.json > SHA256SUMS && cat SHA256SUMS)
+          # Same form as in the README: upper case, a colon between bytes.
+          echo "$certs" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr a-f A-F | sed 's/../&:/g; s/:$//' > out/signer.txt
 
       - name: Attach to a draft release
         if: env.RELEASE == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          printf '%s\n\n%s\n' \
-            "Launcher-only APK: it holds no game files. You need your own copy of FEZ 1.12 for PC (Steam or GOG)." \
-            "Install the APK, copy your FEZ folder to the phone (or zip it first), then pick it in PocketHedron." > out/notes.md
+          printf '%s\n\n%s\n\n%s\n' \
+            "The download is a launcher-only APK. No game files are included (FEZ v1.12 needed from Steam)." \
+            "Install the APK and zip the FEZ folder from your Steam install. Open PocketHedron, tap CHOOSE FEZ ZIP, pick your file and press PLAY." \
+            "SHA256SUMS lists the checksum of the APK. Signing certificate SHA-256: $(cat out/signer.txt)" > out/notes.md
           gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
             --title "PocketHedron $GITHUB_REF_NAME" --notes-file out/notes.md \
             out/release/*
