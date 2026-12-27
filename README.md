@@ -8,6 +8,10 @@ A native Android player for the Steam version of FEZ. It runs your own copy of t
 
 PocketHedron is a fan project. It is not made, supported or endorsed by Polytron Corporation. FEZ, its art, music and characters belong to Polytron.
 
+<a href="https://quiverlauncher.com/apps/fez-pockethedron">
+  <img src="https://quiverlauncher.com/badges/available-on-quiver.png" alt="Available on Quiver Launcher" height="56" />
+</a>
+
 ## What this repo holds
 
 - An Android launcher that imports your copy of FEZ, patches it on the phone and runs it
