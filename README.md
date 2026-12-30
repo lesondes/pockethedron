@@ -25,7 +25,7 @@ It holds no game files, no game code and no decompiled game code. You need FEZ v
 
 ## Status
 
-PocketHedron v1.0.0 is out, the first release. It's been played on a Galaxy S26 Ultra, at about 120 fps.
+PocketHedron v1.0.1 is out. It adds the licence texts of the open source parts inside the app. It's been played on a Galaxy S26 Ultra, at about 120 fps.
 
 Known issues:
 - On-screen buttons can cover part of the map legend in landscape mode.
