@@ -1,0 +1,26 @@
+; Glow, step 2 (bloom): a 9-texel Gaussian blur along one direction, in 5 linear taps.
+; HLSL equivalent:
+;   float4 c = tex2D(Scene, uv) * Weights.x
+;            + (tex2D(Scene, uv + Dir.xy) + tex2D(Scene, uv - Dir.xy)) * Weights.y
+;            + (tex2D(Scene, uv + Dir.zw) + tex2D(Scene, uv - Dir.zw)) * Weights.z;
+; param Dir c0
+; param Weights c1
+; param Scene s0
+ps_2_0
+dcl t0.xy
+dcl_2d s0
+add r1.xy, t0, c0
+add r2.xy, t0, -c0
+add r3.xy, t0, c0.zw
+add r4.xy, t0, -c0.zw
+texld r0, t0, s0
+texld r1, r1, s0
+texld r2, r2, s0
+texld r3, r3, s0
+texld r4, r4, s0
+add r1, r1, r2
+add r3, r3, r4
+mul r0, r0, c1.x
+mad r0, r1, c1.y, r0
+mad r0, r3, c1.z, r0
+mov oC0, r0

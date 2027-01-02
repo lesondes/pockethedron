@@ -15,7 +15,8 @@ namespace FezAndroid
     static class Prefs
     {
         public static string PathOf(Context c) => System.IO.Path.Combine(c.FilesDir.AbsolutePath, "touch.cfg");
-        static readonly Dictionary<string, int> defaults = new() { ["opacity"] = 40, ["landscape"] = 100, ["portrait"] = 100, ["stick"] = 0, ["orient"] = 0, ["tapgo"] = 1, ["invert"] = 0, ["tall"] = 0, ["tilt"] = 2 };
+        static readonly Dictionary<string, int> defaults = new() { ["opacity"] = 40, ["landscape"] = 100, ["portrait"] = 100, ["stick"] = 0, ["orient"] = 0, ["tapgo"] = 1, ["invert"] = 0, ["tall"] = 0, ["tilt"] = 2,
+            ["fxgrade"] = 0, ["fxbloom"] = 0, ["fxshafts"] = 0, ["fxpalette"] = 0, ["fxcrt"] = 0, ["fxgrain"] = 0, ["fxnight"] = 0, ["fxspeed"] = 100 }; // picture filters: all off by default
 
         static Dictionary<string, int> Load(Context c)
         {
@@ -94,6 +95,15 @@ namespace FezAndroid
             if (TiltSensor.Exists(c)) Row("TILT 3D", "tilt", ("OFF", 0), ("LOW", 1), ("MEDIUM", 2), ("HIGH", 3));
             Row("TAP TO GO", "tapgo", ("ON", 1), ("OFF", 0));
             Row("SWIPE TO ROTATE", "invert", ("NORMAL", 0), ("REVERSED", 1));
+            // Picture filters (FezShims/Fx.cs). Off leaves the game's own look untouched.
+            Row("PICTURE COLOUR", "fxgrade", ("OFF", 0), ("WARM", 1), ("COOL", 2), ("VIVID", 3), ("FADED", 4), ("RETRO WAVE", 5));
+            Row("BLOOM", "fxbloom", ("OFF", 0), ("LOW", 1), ("HIGH", 2));
+            Row("LIGHT SHAFTS", "fxshafts", ("OFF", 0), ("SOFT", 1), ("STRONG", 2));
+            Row("RETRO PALETTE", "fxpalette", ("OFF", 0), ("POCKET GREEN", 1), ("CGA", 2), ("SUNSET", 3), ("GREY", 4));
+            Row("CRT SCREEN", "fxcrt", ("OFF", 0), ("SOFT", 1), ("STRONG", 2));
+            Row("FILM GRAIN", "fxgrain", ("OFF", 0), ("LOW", 1), ("MEDIUM", 2), ("HIGH", 3));
+            Row("DAY AND NIGHT LOOK", "fxnight", ("OFF", 0), ("GENTLE", 1), ("DEEP", 2));
+            Row("DAY CYCLE SPEED", "fxspeed", ("HALF", 50), ("NORMAL", 100), ("DOUBLE", 200));
             return root;
         }
     }

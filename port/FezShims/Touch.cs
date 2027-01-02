@@ -43,6 +43,7 @@ namespace FezShims
                     case "tapgo": tapToGo = v != 0; break;
                     case "tall": if (fullPortrait != (v != 0)) { fullPortrait = v != 0; relayout = true; } break;
                     case "tilt": Tilt.Level = Math.Clamp(v, 0, 3); break;
+                    default: Fx.Set(kv[0], v); break; // fx... keys, picture filters
                 }
             }
         }
@@ -74,6 +75,8 @@ namespace FezShims
         // or full (the picture fills the screen and the controls float over the lower part).
         static float w = 1280, h = 720; static bool portrait; static int bars; // bars: height of both black bars together
         static bool Tall => portrait && bars == 0;
+        /// Height of both black bars together in boxed portrait, 0 otherwise. The picture filters keep to the game picture.
+        internal static int Bars => bars;
         /// Pixels the camera hole takes from each edge: left, top, right, bottom. Set by the host.
         public static Vector4 SafeArea;
         static float Side => portrait ? 0 : Math.Max(SafeArea.X, SafeArea.Z); // same on both sides, so turning the phone round changes nothing
@@ -473,6 +476,7 @@ namespace FezShims
             frames++; worst = Math.Max(worst, dt); if (dt > 25) slow++;
             if (t - since > 10000) { Glue.LogSink($"[Perf] {frames * 1000 / (t - since):F1} fps, worst {worst:F0} ms, over 25 ms: {slow}, mode {mode}"); since = t; frames = slow = 0; worst = 0; }
 
+            Fx.Present(g); // picture filters, under the touch controls
             Overlay(g);
             if (ForceActive) typeof(Game).GetProperty("IsActive").SetValue(g, true);
             if (Shot != null)

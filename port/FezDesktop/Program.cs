@@ -4,7 +4,7 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.Loader;
 
-// FezDesktop <gameDir> <patchedDir> <userDir> [--patch-only] [fez args]
+// FezDesktop <gameDir> <patchedDir> <userDir> [--patch-only] [--fx grade=1,bloom=1,shafts=1,palette=0,crt=1,grain=1,night=1,speed=100] [fez args]
 static class Host
 {
     [STAThread]
@@ -13,6 +13,14 @@ static class Host
         string game = Path.GetFullPath(a[0]), patched = Path.GetFullPath(a[1]), user = Path.GetFullPath(a[2]);
         Patcher.Patch(game, typeof(FezShims.Glue).Assembly.Location, patched, Console.WriteLine);
         if (a.Contains("--patch-only")) return 0;
+        int fx = Array.IndexOf(a, "--fx");
+        if (fx > 0)
+        {
+            foreach (var kv in a[fx + 1].Split(',').Select(x => x.Split('=')))
+                if (kv.Length == 2 && int.TryParse(kv[1], out int v)) FezShims.Fx.Set("fx" + kv[0], v);
+            a = a.Where((_, i) => i != fx && i != fx + 1).ToArray();
+        }
+
         Directory.CreateDirectory(user);
         Environment.SetEnvironmentVariable("XDG_DATA_HOME", user);
         Environment.SetEnvironmentVariable("XDG_CONFIG_HOME", Path.Combine(user, "config"));

@@ -3,3 +3,4 @@
 .githooks/* text eol=lf
 *.png binary
 *.patch text eol=lf
+*.fxb binary

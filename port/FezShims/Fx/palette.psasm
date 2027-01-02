@@ -1,0 +1,33 @@
+; Retro palette: brightness picks one colour from a small palette strip, with ordered dithering.
+; HLSL equivalent:
+;   float4 c = tex2D(Scene, uv);
+;   float d = tex2D(Dither, uv * Screen.xy).r - 0.5;          // 4x4 Bayer pattern, one cell per screen pixel
+;   float l = saturate(dot(c.rgb, W) + d * Levels.z * Levels.y);
+;   float i = floor(l * Levels.w);                              // Levels.w is just under the colour count
+;   return tex2D(Palette, float2((i + 0.5) * Levels.y, 0.5));
+; param Screen c0
+; param Levels c1
+; param Scene s0
+; param Palette s1
+; param Dither s2
+ps_2_0
+def c3, 0.299, 0.587, 0.114, 0.5
+dcl t0.xy
+dcl_2d s0
+dcl_2d s1
+dcl_2d s2
+texld r0, t0, s0
+mul r1.xy, t0, c0
+texld r1, r1, s2
+dp3 r2.x, r0, c3
+add r1.x, r1.x, -c3.w
+mul r1.x, r1.x, c1.z
+mad_sat r2.x, r1.x, c1.y, r2.x
+mul r2.x, r2.x, c1.w
+frc r3.x, r2.x
+add r2.x, r2.x, -r3.x
+add r2.x, r2.x, c3.w
+mul r2.x, r2.x, c1.y
+mov r2.y, c3.w
+texld r0, r2, s1
+mov oC0, r0

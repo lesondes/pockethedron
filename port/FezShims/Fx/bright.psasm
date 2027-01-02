@@ -1,0 +1,30 @@
+; Glow, step 1: shrink the picture to a quarter and keep only its bright parts (for bloom and light shafts).
+; HLSL equivalent:
+;   float4 c = (tex2D(Scene, uv + Texel.zw) + tex2D(Scene, uv + Texel.xw)
+;             + tex2D(Scene, uv + Texel.zy) + tex2D(Scene, uv + Texel.xy)) * 0.25;   // 4x4 average with linear taps
+;   float l = dot(c.rgb, float3(0.299, 0.587, 0.114));
+;   return c * saturate((l - Threshold.x) * Threshold.y);
+; param Texel c0
+; param Threshold c1
+; param Scene s0
+ps_2_0
+def c3, 0.299, 0.587, 0.114, 0.25
+dcl t0.xy
+dcl_2d s0
+add r1.xy, t0, c0.zw
+add r2.xy, t0, c0.xw
+add r3.xy, t0, c0.zy
+add r4.xy, t0, c0
+texld r1, r1, s0
+texld r2, r2, s0
+texld r3, r3, s0
+texld r4, r4, s0
+add r0, r1, r2
+add r0, r0, r3
+add r0, r0, r4
+mul r0, r0, c3.w
+dp3 r5.x, r0, c3
+add r5.x, r5.x, -c1.x
+mul_sat r5.x, r5.x, c1.y
+mul r0, r0, r5.x
+mov oC0, r0

@@ -61,3 +61,6 @@ packages/
 .idea/
 *.user
 *.log
+!/tools/fx/
+!/tools/brand/
+__pycache__/

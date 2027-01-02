@@ -1,0 +1,20 @@
+; Film grain: a noise texture, moved each frame, added over the picture.
+; HLSL equivalent:
+;   float4 c = tex2D(Scene, uv);
+;   float n = tex2D(Noise, uv * Grain.xy + Grain.zw).r - 0.5;
+;   c.rgb = saturate(c.rgb + n * Amount.x);
+; param Grain c0
+; param Amount c1
+; param Scene s0
+; param Noise s1
+ps_2_0
+def c3, 0.5, 0, 0, 0
+dcl t0.xy
+dcl_2d s0
+dcl_2d s1
+texld r0, t0, s0
+mad r1.xy, t0, c0, c0.zwzw
+texld r1, r1, s1
+add r1.x, r1.x, -c3.x
+mad_sat r0.xyz, r1.x, c1.x, r0
+mov oC0, r0

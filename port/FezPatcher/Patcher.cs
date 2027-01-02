@@ -71,6 +71,8 @@ public static class Patcher
         MethodReference Glue(string name) { Use(); return m.ImportReference(glue.Methods.Single(x => x.Name == name)); }
         var touch = shims.GetType("FezShims.Touch");
         MethodReference Touch(string name, int args) { Use(); return m.ImportReference(touch.Methods.Single(x => x.Name == name && x.IsPublic && x.Parameters.Count == args)); }
+        var fx = shims.GetType("FezShims.Fx");
+        MethodReference Fx(string name, int args) { Use(); return m.ImportReference(fx.Methods.Single(x => x.Name == name && x.Parameters.Count == args)); }
 
         // 2. Single calls.
         foreach (var method in m.GetTypes().SelectMany(t => t.Methods).Where(x => x.HasBody).ToList())
@@ -95,6 +97,25 @@ public static class Patcher
                         _ => null
                     };
                     if (input != null) { i.Operand = input; log($"  {method.FullName}: {r.Name} -> Touch.{input.Name}"); }
+                    // Picture filters: while one is on, the game draws into Fx's scene texture wherever it would draw to the screen.
+                    if (r.DeclaringType.FullName == "Microsoft.Xna.Framework.Graphics.GraphicsDevice")
+                    {
+                        MethodReference screen = (r.Name, r.Parameters.Count) switch
+                        {
+                            ("SetRenderTarget", 1) => Fx("SetRenderTarget", 2),
+                            ("SetRenderTarget", 2) => Fx("SetRenderTargetCube", 3),
+                            ("SetRenderTargets", 1) => Fx("SetRenderTargets", 2),
+                            ("GetRenderTargets", 0) => Fx("GetRenderTargets", 1),
+                            _ => null
+                        };
+                        if (r is GenericInstanceMethod g && r.Name == "GetBackBufferData")
+                        {
+                            var typed = new GenericInstanceMethod(Fx("GetBackBufferData", r.Parameters.Count + 1));
+                            foreach (var a in g.GenericArguments) typed.GenericArguments.Add(a);
+                            screen = typed;
+                        }
+                        if (screen != null) { i.OpCode = OpCodes.Call; i.Operand = screen; log($"  {method.FullName}: {r.Name} -> Fx"); }
+                    }
                     if (to == null) continue;
                     i.OpCode = OpCodes.Call; i.Operand = Glue(to);
                     log($"  {method.FullName}: {r.Name} -> {to}");
@@ -228,6 +249,8 @@ public static class Patcher
         if (game != null)
         {
             var il = game.Methods.Single(x => x.Name == "Draw").Body.GetILProcessor();
+            var begin = il.Body.Instructions[0]; // picture filters: draw this frame into the scene texture
+            il.InsertBefore(begin, il.Create(OpCodes.Ldarg_0)); il.InsertBefore(begin, il.Create(OpCodes.Call, Fx("BeforeDraw", 1)));
             var ret = il.Body.Instructions.Last(); // the only return; reuse it so jumps to it still run the hook
             ret.OpCode = OpCodes.Ldarg_0;
             il.Append(il.Create(OpCodes.Call, Touch("AfterDraw", 1))); il.Append(il.Create(OpCodes.Ret));
