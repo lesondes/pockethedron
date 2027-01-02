@@ -17,6 +17,7 @@ on:
   pull_request:
     paths:
       - 'port/**'
+      - 'tools/fx/**'
       - 'recompa.json'
       - '.github/workflows/android-release.yml'
       - '.github/scripts/**'
@@ -61,6 +62,10 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME does not match ApplicationDisplayVersion $name in $csproj."
             exit 1
           fi
+
+      - name: Check the picture filter effects match their sources
+        # The .fxb files are built from port/FezShims/Fx/*.psasm by tools/fx/build_fx.py (docs/picture-filters.md).
+        run: python3 tools/fx/build_fx.py --check
 
       - name: Check recompa.json
         run: |

@@ -1,0 +1,68 @@
+; Glow, step 3 (light shafts): 12 samples toward the light, each fainter than the last. Run twice for long shafts.
+; HLSL equivalent:
+;   float2 step = (uv - Light.xy) * Shaft.x / 12;  float2 q = uv;  float fade = 1;  float4 sum = 0;
+;   for (int i = 0; i < 12; i++) { q -= step; sum += tex2D(Scene, q) * fade; fade *= Shaft.y; }
+;   return sum * Shaft.z;
+; param Light c0
+; param Shaft c1
+; param Scene s0
+ps_2_0
+def c3, 0.0833333, 1, 0, 0
+dcl t0.xy
+dcl_2d s0
+add r0.xy, t0, -c0
+mul r0.xy, r0, c1.x
+mul r0.xy, r0, c3.x
+mov r1.xy, t0
+mov r2, c3.z
+mov r3.x, c3.y
+add r1.xy, r1, -r0
+texld r4, r1, s0
+mad r2, r4, r3.x, r2
+mul r3.x, r3.x, c1.y
+add r1.xy, r1, -r0
+texld r4, r1, s0
+mad r2, r4, r3.x, r2
+mul r3.x, r3.x, c1.y
+add r1.xy, r1, -r0
+texld r4, r1, s0
+mad r2, r4, r3.x, r2
+mul r3.x, r3.x, c1.y
+add r1.xy, r1, -r0
+texld r4, r1, s0
+mad r2, r4, r3.x, r2
+mul r3.x, r3.x, c1.y
+add r1.xy, r1, -r0
+texld r4, r1, s0
+mad r2, r4, r3.x, r2
+mul r3.x, r3.x, c1.y
+add r1.xy, r1, -r0
+texld r4, r1, s0
+mad r2, r4, r3.x, r2
+mul r3.x, r3.x, c1.y
+add r1.xy, r1, -r0
+texld r4, r1, s0
+mad r2, r4, r3.x, r2
+mul r3.x, r3.x, c1.y
+add r1.xy, r1, -r0
+texld r4, r1, s0
+mad r2, r4, r3.x, r2
+mul r3.x, r3.x, c1.y
+add r1.xy, r1, -r0
+texld r4, r1, s0
+mad r2, r4, r3.x, r2
+mul r3.x, r3.x, c1.y
+add r1.xy, r1, -r0
+texld r4, r1, s0
+mad r2, r4, r3.x, r2
+mul r3.x, r3.x, c1.y
+add r1.xy, r1, -r0
+texld r4, r1, s0
+mad r2, r4, r3.x, r2
+mul r3.x, r3.x, c1.y
+add r1.xy, r1, -r0
+texld r4, r1, s0
+mad r2, r4, r3.x, r2
+mul r3.x, r3.x, c1.y
+mul r2, r2, c1.z
+mov oC0, r2

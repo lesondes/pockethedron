@@ -1,0 +1,53 @@
+; CRT: screen curve, scanlines, RGB mask and vignette, all measured across the game picture (Area), which sits
+; between black bars in boxed portrait.
+; HLSL equivalent:
+;   float2 u = (uv - Area.xy) * AreaInv.xy;                    // 0 to 1 across the game picture
+;   float2 p = u - 0.5; float r2 = dot(p, p);
+;   float2 q = u + p * r2 * Curve.x;                            // barrel curve
+;   float4 c = tex2D(Scene, q * Area.zw + Area.xy);
+;   float inside = all(q * (1 - q) >= 0);                       // black outside the curved edge
+;   float f = frac(q.y * Lines.x) * 2 - 1;  float scan = 1 - Curve.z * f * f;
+;   float3 mask = lerp(1, tex2D(Mask, float2(q.x * Lines.y, 0.5)).rgb, Curve.w);
+;   float vig = saturate(1 - r2 * Curve.y);
+;   c.rgb = saturate(c.rgb * mask * scan * vig * inside * Lines.z); c.a = 1;
+; param Curve c0
+; param Lines c1
+; param Area c2
+; param AreaInv c4
+; param Scene s0
+; param Mask s1
+ps_2_0
+def c3, 0.5, 1, 2, 0
+dcl t0.xy
+dcl_2d s0
+dcl_2d s1
+add r8.xy, t0, -c2
+mul r8.xy, r8, c4
+add r0.xy, r8, -c3.x
+mul r1.xy, r0, r0
+add r1.x, r1.x, r1.y
+mul r1.y, r1.x, c0.x
+mad r2.xy, r0, r1.y, r8
+mad r9.xy, r2, c2.zwzw, c2
+texld r3, r9, s0
+add r4.xy, -r2, c3.y
+mul r4.xy, r4, r2
+cmp r4.xy, r4, c3.y, c3.w
+mul r4.x, r4.x, r4.y
+mul r5.x, r2.y, c1.x
+frc r5.x, r5.x
+mad r5.x, r5.x, c3.z, -c3.y
+mul r5.x, r5.x, r5.x
+mad r5.x, r5.x, -c0.z, c3.y
+mul r6.x, r2.x, c1.y
+mov r6.y, c3.x
+texld r6, r6, s1
+lrp r6.xyz, c0.w, r6, c3.y
+mad_sat r7.x, r1.x, -c0.y, c3.y
+mul r5.x, r5.x, r7.x
+mul r5.x, r5.x, r4.x
+mul r5.x, r5.x, c1.z
+mul r3.xyz, r3, r6
+mul_sat r3.xyz, r3, r5.x
+mov r3.w, c3.y
+mov oC0, r3

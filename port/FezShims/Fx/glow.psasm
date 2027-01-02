@@ -1,0 +1,20 @@
+; Glow, step 4: add the bloom and the light shafts back onto the full picture.
+; HLSL equivalent:
+;   float4 c = tex2D(Scene, uv);
+;   c.rgb = saturate(c.rgb + tex2D(Bloom, uv).rgb * Amount.x + tex2D(Shafts, uv).rgb * Tint.rgb);
+; param Amount c0
+; param Tint c1
+; param Scene s0
+; param Bloom s1
+; param Shafts s2
+ps_2_0
+dcl t0.xy
+dcl_2d s0
+dcl_2d s1
+dcl_2d s2
+texld r0, t0, s0
+texld r1, t0, s1
+texld r2, t0, s2
+mad r0.xyz, r1, c0.x, r0
+mad_sat r0.xyz, r2, c1, r0
+mov oC0, r0

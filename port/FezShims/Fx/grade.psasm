@@ -1,0 +1,22 @@
+; Colour grade, also used for the day and night tints.
+; HLSL equivalent:
+;   float4 c = tex2D(Scene, uv);
+;   float l = dot(c.rgb, float3(0.299, 0.587, 0.114));
+;   c.rgb = lerp(l, c.rgb, Mix.x);               // saturation
+;   c.rgb = (c.rgb - 0.5) * Mix.y + 0.5;         // contrast
+;   c.rgb = saturate(c.rgb * Gain.rgb + Lift.rgb);
+; param Gain c0
+; param Lift c1
+; param Mix c2
+; param Scene s0
+ps_2_0
+def c3, 0.299, 0.587, 0.114, 0.5
+dcl t0.xy
+dcl_2d s0
+texld r0, t0, s0
+dp3 r1.x, r0, c3
+lrp r2.xyz, c2.x, r0, r1.x
+add r2.xyz, r2, -c3.w
+mad r2.xyz, r2, c2.y, c3.w
+mad_sat r0.xyz, r2, c0, c1
+mov oC0, r0
